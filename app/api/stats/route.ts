@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getDayStats } from '@/lib/visits'
+import { statsForDate } from '@/lib/visits'
+import { dateKey } from '@/lib/store'
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url)
-  const date = searchParams.get('date') ?? new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-  }).format(new Date())
-
-  const stats = await getDayStats(date)
-  return NextResponse.json(stats)
+  const date = new URL(req.url).searchParams.get('date') ?? dateKey()
+  return NextResponse.json(statsForDate(date))
 }
