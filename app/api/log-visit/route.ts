@@ -2,6 +2,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { logVisit } from '@/lib/visits'
 import { getConfig } from '@/lib/store'
 
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, x-api-key',
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS })
+}
+
 export async function POST(req: NextRequest) {
   const { apiKey } = getConfig()
   const incoming = req.headers.get('x-api-key')
@@ -21,5 +31,5 @@ export async function POST(req: NextRequest) {
     '0.0.0.0'
 
   const visit = await logVisit({ path, userAgent, ip, site: site ?? '' })
-  return NextResponse.json({ ok: true, id: visit.id })
+  return NextResponse.json({ ok: true, id: visit.id }, { headers: CORS })
 }
