@@ -4,7 +4,7 @@ import { dateKey } from '@/lib/store'
 
 export async function POST() {
   const yesterday = dateKey(new Date(Date.now() - 86_400_000))
-  const stats = statsForDate(yesterday)
+  const stats = await statsForDate(yesterday)
   console.log(`[cron] ${yesterday} →`, stats)
   return NextResponse.json({ ok: true, stats })
 }

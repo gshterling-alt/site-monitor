@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { statsForDate } from '@/lib/visits'
 import { getByDate, dateKey } from '@/lib/store'
 import ExcelJS from 'exceljs'
-import path from 'path'
-import fs from 'fs'
 
 const HDR_BG  = 'FF1E3A5F'
 const HDR_FG  = 'FFFFFFFF'
@@ -11,9 +9,9 @@ const BOT_BG  = 'FFFDE68A'
 const HUM_BG  = 'FFD1FAE5'
 
 export async function GET(req: NextRequest) {
-  const date = new URL(req.url).searchParams.get('date') ?? dateKey()
-  const visits = getByDate(date)
-  const stats  = statsForDate(date)
+  const date   = new URL(req.url).searchParams.get('date') ?? dateKey()
+  const visits = await getByDate(date)
+  const stats  = await statsForDate(date)
 
   const wb = new ExcelJS.Workbook()
   wb.creator = 'Site Monitor'
@@ -22,12 +20,12 @@ export async function GET(req: NextRequest) {
   const ws1 = wb.addWorksheet('כניסות')
   ws1.views = [{ rightToLeft: true }]
   ws1.columns = [
-    { header: 'שעה',       key: 'time',      width: 22 },
-    { header: 'נתיב',      key: 'path',      width: 32 },
-    { header: 'סוג',       key: 'type',      width: 16 },
-    { header: 'שם בוט',    key: 'bot',       width: 24 },
-    { header: 'חוזר?',     key: 'ret',       width: 10 },
-    { header: 'User Agent', key: 'ua',       width: 55 },
+    { header: 'שעה',        key: 'time', width: 22 },
+    { header: 'נתיב',       key: 'path', width: 32 },
+    { header: 'סוג',        key: 'type', width: 16 },
+    { header: 'שם בוט',     key: 'bot',  width: 24 },
+    { header: 'חוזר?',      key: 'ret',  width: 10 },
+    { header: 'User Agent', key: 'ua',   width: 55 },
   ]
   styleHeader(ws1.getRow(1))
 
@@ -67,11 +65,6 @@ export async function GET(req: NextRequest) {
   ]
   rows.forEach(([k, v]) => ws2.addRow({ k, v }))
 
-  // ── Save locally + stream ─────────────────────────────────────────────────
-  const dir = path.join(process.cwd(), 'reports')
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
-  await wb.xlsx.writeFile(path.join(dir, `${date}.xlsx`))
-
   const buf = Buffer.from(await wb.xlsx.writeBuffer() as ArrayBuffer)
   return new NextResponse(buf, {
     headers: {
@@ -80,8 +73,6 @@ export async function GET(req: NextRequest) {
     },
   })
 }
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function fmtTime(iso: string) {
   return new Intl.DateTimeFormat('he-IL', {

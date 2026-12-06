@@ -12,7 +12,7 @@ export async function logVisit(params: {
   const visitorId = hashIp(params.ip)
   const dk = dateKey()
 
-  const existing = getByDate(dk)
+  const existing = await getByDate(dk)
   const isReturning = existing.some(v => v.visitorId === visitorId)
 
   return addVisit({
@@ -28,12 +28,12 @@ export async function logVisit(params: {
   })
 }
 
-export function recentVisits(limit = 50): Visit[] {
+export async function recentVisits(limit = 50): Promise<Visit[]> {
   return getRecent(limit)
 }
 
-export function statsForDate(dk: string): DayStats {
-  const visits = getByDate(dk)
+export async function statsForDate(dk: string): Promise<DayStats> {
+  const visits = await getByDate(dk)
   const pathCounts: Record<string, number> = {}
   const botCounts: Record<string, number> = {}
   let humans = 0, bots = 0, returning = 0
@@ -53,8 +53,8 @@ export function statsForDate(dk: string): DayStats {
     total: visits.length,
     humans,
     bots,
-    topPaths: Object.entries(pathCounts).sort((a,b) => b[1]-a[1]).slice(0,10).map(([path,count]) => ({ path, count })),
-    botBreakdown: Object.entries(botCounts).sort((a,b) => b[1]-a[1]).map(([name,count]) => ({ name, count })),
+    topPaths: Object.entries(pathCounts).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([path, count]) => ({ path, count })),
+    botBreakdown: Object.entries(botCounts).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })),
     returningVisitors: returning,
   }
 }

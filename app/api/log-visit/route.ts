@@ -13,7 +13,7 @@ export async function OPTIONS() {
 }
 
 export async function POST(req: NextRequest) {
-  const { apiKey } = getConfig()
+  const { apiKey } = await getConfig()
   const incoming = req.headers.get('x-api-key')
   if (incoming !== apiKey) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

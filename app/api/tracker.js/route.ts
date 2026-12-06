@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getConfig } from '@/lib/store'
 
-// Serves a dynamic JS tracker that embeds the monitor URL + API key
 export async function GET(req: NextRequest) {
-  const { apiKey } = getConfig()
+  const { apiKey } = await getConfig()
   const origin = new URL(req.url).origin
 
   const script = `(function(){

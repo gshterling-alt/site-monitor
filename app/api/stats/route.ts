@@ -4,5 +4,5 @@ import { dateKey } from '@/lib/store'
 
 export async function GET(req: NextRequest) {
   const date = new URL(req.url).searchParams.get('date') ?? dateKey()
-  return NextResponse.json(statsForDate(date))
+  return NextResponse.json(await statsForDate(date))
 }
