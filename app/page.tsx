@@ -7,75 +7,53 @@ const todayKey = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date())
 
 export default function Dashboard() {
-  const [siteUrl,    setSiteUrl]    = useState('')
-  const [inputUrl,   setInputUrl]   = useState('')
+  const [filterUrl,  setFilterUrl]  = useState('')
   const [apiKey,     setApiKey]     = useState('')
-  const [ngrokUrl,   setNgrokUrl]   = useState('')
-  const [visits,     setVisits]     = useState<Visit[]>([])
+  const [allVisits,  setAllVisits]  = useState<Visit[]>([])
   const [stats,      setStats]      = useState<DayStats | null>(null)
-  const [saving,     setSaving]     = useState(false)
   const [lastUpdate, setLastUpdate] = useState('')
   const [tab,        setTab]        = useState<'live' | 'setup'>('live')
 
   const fetchData = useCallback(async () => {
-    const [vr, sr] = await Promise.all([
-      fetch('/api/visits?limit=100'),
+    const [vr, sr, keyr] = await Promise.all([
+      fetch('/api/visits?limit=200'),
       fetch(`/api/stats?date=${todayKey()}`),
+      fetch('/api/set-site'),
     ])
-    if (vr.ok) setVisits((await vr.json()).visits)
-    if (sr.ok) setStats(await sr.json())
+    if (vr.ok)   setAllVisits((await vr.json()).visits)
+    if (sr.ok)   setStats(await sr.json())
+    if (keyr.ok) setApiKey((await keyr.json()).apiKey ?? '')
     setLastUpdate(new Date().toLocaleTimeString('he-IL'))
   }, [])
 
   useEffect(() => {
-    fetch('/api/set-site').then(r => r.json()).then(d => {
-      setSiteUrl(d.siteUrl ?? '')
-      setInputUrl(d.siteUrl ?? '')
-      setApiKey(d.apiKey ?? '')
-    })
     fetchData()
     const id = setInterval(fetchData, 10_000)
     return () => clearInterval(id)
   }, [fetchData])
 
-  async function saveSite() {
-    if (!inputUrl) return
-    setSaving(true)
-    const r = await fetch('/api/set-site', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ siteUrl: inputUrl }),
-    })
-    const d = await r.json()
-    setSiteUrl(d.siteUrl)
-    setApiKey(d.apiKey)
-    setSaving(false)
-  }
+  const visits = filterUrl.trim()
+    ? allVisits.filter(v => v.site.includes(filterUrl.trim()))
+    : allVisits
 
-  const monitorBase = ngrokUrl || 'http://localhost:3000'
+  const monitorUrl = 'https://site-monitor-gules.vercel.app'
 
-  const snippet = `// middleware.ts — הוסף לאתר המנוטר
+  const snippetMiddleware = `// middleware.ts — Next.js
 import { NextRequest, NextResponse } from 'next/server'
-
+const MONITOR = '${monitorUrl}'
+const API_KEY = '${apiKey}'
 export function middleware(req: NextRequest) {
-  fetch('${monitorBase}/api/log-visit', {
+  fetch(\`\${MONITOR}/api/log-visit\`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': '${apiKey}',
-    },
-    body: JSON.stringify({
-      path: req.nextUrl.pathname,
-      userAgent: req.headers.get('user-agent') ?? '',
-      site: '${siteUrl}',
-    }),
+    headers: { 'Content-Type': 'application/json', 'x-api-key': API_KEY },
+    body: JSON.stringify({ path: req.nextUrl.pathname, userAgent: req.headers.get('user-agent') ?? '', site: req.nextUrl.origin }),
   }).catch(() => {})
   return NextResponse.next()
 }
+export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
 
-export const config = {
-  matcher: ['/((?!_next|favicon.ico|api).*)'],
-}`
+  const snippetScript = `<!-- Vite / React — index.html -->
+<script src="${monitorUrl}/api/tracker.js" async></script>`
 
   return (
     <main className="max-w-4xl mx-auto p-5 space-y-5" dir="rtl">
@@ -86,32 +64,36 @@ export const config = {
         {lastUpdate && <span className="text-xs text-gray-500">עדכון: {lastUpdate}</span>}
       </div>
 
-      {/* Site URL input */}
-      <div className="bg-gray-900 rounded-xl p-4 border border-gray-800 space-y-3">
-        <label className="text-sm text-gray-400">אתר לניטור</label>
+      {/* Filter input */}
+      <div className="bg-gray-900 rounded-xl p-4 border border-gray-800 space-y-2">
+        <label className="text-sm text-gray-400">סנן לפי אתר</label>
         <div className="flex gap-2">
           <input
-            type="url" value={inputUrl} dir="ltr"
-            onChange={e => setInputUrl(e.target.value)}
-            placeholder="https://your-site.vercel.app"
+            type="text" value={filterUrl} dir="ltr"
+            onChange={e => setFilterUrl(e.target.value)}
+            placeholder="https://alias-game.vercel.app  (ריק = הכל)"
             className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
           />
-          <button onClick={saveSite} disabled={saving || !inputUrl}
-            className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white px-4 py-2 rounded-lg text-sm font-medium">
-            {saving ? '...' : 'שמור'}
-          </button>
+          {filterUrl && (
+            <button onClick={() => setFilterUrl('')}
+              className="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm">
+              הצג הכל
+            </button>
+          )}
         </div>
-        {siteUrl && <p className="text-xs text-green-400">✓ מנטר: {siteUrl}</p>}
+        {filterUrl.trim() && (
+          <p className="text-xs text-blue-400">
+            מציג {visits.length} כניסות מתוך {allVisits.length} לאתר: {filterUrl.trim()}
+          </p>
+        )}
       </div>
 
       {/* Stats */}
-      {stats && (
-        <div className="grid grid-cols-3 gap-3">
-          <Stat label="סה״כ היום" value={stats.total} color="blue" />
-          <Stat label="👤 אנשים"  value={stats.humans} color="green" />
-          <Stat label="🤖 בוטים"  value={stats.bots}   color="yellow" />
-        </div>
-      )}
+      <div className="grid grid-cols-3 gap-3">
+        <Stat label="סה״כ" value={visits.length} color="blue" />
+        <Stat label="👤 אנשים" value={visits.filter(v => v.visitType === 'human').length} color="green" />
+        <Stat label="🤖 בוטים" value={visits.filter(v => v.visitType === 'ai_bot').length} color="yellow" />
+      </div>
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-800 pb-0">
@@ -120,7 +102,7 @@ export const config = {
             className={`px-4 py-2 text-sm rounded-t-lg transition-colors ${
               tab === t ? 'bg-gray-800 text-white' : 'text-gray-500 hover:text-gray-300'
             }`}>
-            {t === 'live' ? '📡 כניסות חיות' : '⚙️ הגדרה'}
+            {t === 'live' ? '📡 כניסות חיות' : '⚙️ חיבור אתר חדש'}
           </button>
         ))}
         <div className="flex-1" />
@@ -128,6 +110,14 @@ export const config = {
           className="mb-1 bg-green-700 hover:bg-green-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium">
           ⬇ Excel היום
         </a>
+        <button onClick={async () => {
+          if (!confirm('למחוק את כל הכניסות?')) return
+          await fetch('/api/clear', { method: 'POST' })
+          fetchData()
+        }}
+          className="mb-1 mr-1 bg-red-900 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg text-xs font-medium">
+          🗑 איפוס
+        </button>
         <button onClick={fetchData}
           className="mb-1 mr-1 bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg text-xs">
           ↻
@@ -141,6 +131,7 @@ export const config = {
             <thead>
               <tr className="text-gray-400 text-xs border-b border-gray-800">
                 <th className="text-right px-4 py-2">שעה</th>
+                <th className="text-right px-4 py-2">אתר</th>
                 <th className="text-right px-4 py-2">נתיב</th>
                 <th className="text-right px-4 py-2">סוג</th>
                 <th className="text-right px-4 py-2">פרטים</th>
@@ -148,14 +139,17 @@ export const config = {
             </thead>
             <tbody>
               {visits.length === 0 && (
-                <tr><td colSpan={4} className="text-center py-10 text-gray-500 text-xs">
-                  אין כניסות עדיין — עבור לטאב ⚙️ הגדרה כדי לחבר את האתר
+                <tr><td colSpan={5} className="text-center py-10 text-gray-500 text-xs">
+                  {filterUrl ? 'אין כניסות לאתר זה' : 'אין כניסות עדיין'}
                 </td></tr>
               )}
               {visits.map((v, i) => (
                 <tr key={v.id ?? i} className="border-b border-gray-800/40 hover:bg-gray-800/30">
                   <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
                     {new Date(v.timestamp).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem' })}
+                  </td>
+                  <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
+                    {(() => { try { return new URL(v.site).hostname } catch { return v.site } })()}
                   </td>
                   <td className="px-4 py-2 font-mono text-xs text-blue-300" dir="ltr">{v.path}</td>
                   <td className="px-4 py-2">
@@ -179,43 +173,21 @@ export const config = {
       {tab === 'setup' && (
         <div className="space-y-4">
 
-          {/* Step 1 */}
-          <SetupCard step="1" title="הרץ ngrok (חושף localhost לאינטרנט)">
-            <p className="text-xs text-gray-400 mb-2">
-              מאפשר לאתר שב-Vercel לשלוח נתונים למוניטור המקומי שלך.
-            </p>
-            <Code>ngrok http 3000</Code>
-            <label className="block text-xs text-gray-400 mt-3 mb-1">הדבק כאן את ה-URL שngrok נותן (Forwarding):</label>
-            <input type="url" value={ngrokUrl} dir="ltr"
-              onChange={e => setNgrokUrl(e.target.value)}
-              placeholder="https://xxxx-xx-xx.ngrok-free.app"
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
-            />
+          <SetupCard step="1" title="Next.js — הוסף middleware.ts לשורש הפרויקט">
+            <CopyBlock text={snippetMiddleware} />
           </SetupCard>
 
-          {/* Step 2 */}
-          <SetupCard step="2" title="הוסף middleware.ts לאתר המנוטר">
-            <p className="text-xs text-gray-400 mb-2">
-              צור קובץ <code className="text-blue-300">middleware.ts</code> בשורש פרויקט האתר המנוטר:
-            </p>
-            <CopyBlock text={snippet} />
+          <SetupCard step="2" title="Vite / React — הוסף לindex.html לפני </body>">
+            <CopyBlock text={snippetScript} />
           </SetupCard>
 
-          {/* Step 3 */}
-          <SetupCard step="3" title='דפלוי + צפה בכניסות חיות'>
-            <p className="text-xs text-gray-400">
-              אחרי ש-deploy עלה — עבור לטאב <span className="text-blue-300">📡 כניסות חיות</span>.
-              כל כניסה לאתר תופיע תוך שניות.
-            </p>
-            <p className="text-xs text-gray-500 mt-2">
-              * המוניטור מתרענן כל 10 שניות אוטומטית.
-            </p>
-          </SetupCard>
-
-          {/* API Key */}
-          <SetupCard step="🔑" title="מפתח API שלך">
-            <p className="text-xs text-gray-400 mb-2">נוצר אוטומטית — נמצא גם ב-data/config.json</p>
+          <SetupCard step="🔑" title="מפתח API">
+            <p className="text-xs text-gray-400 mb-2">מפתח זה מוטמע אוטומטית בקוד למעלה</p>
             <Code>{apiKey || '...'}</Code>
+          </SetupCard>
+
+          <SetupCard step="🌐" title="כתובת המוניטור">
+            <Code>{monitorUrl}</Code>
           </SetupCard>
 
         </div>
@@ -224,7 +196,7 @@ export const config = {
   )
 }
 
-function Stat({ label, value, color }: { label: string; value: number; color: 'blue'|'green'|'yellow' }) {
+function Stat({ label, value, color }: { label: string; value: number; color: 'blue' | 'green' | 'yellow' }) {
   const cls = {
     blue:   'border-blue-800   bg-blue-950/40   text-blue-400',
     green:  'border-green-800  bg-green-950/40  text-green-400',
