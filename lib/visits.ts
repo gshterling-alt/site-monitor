@@ -1,5 +1,6 @@
 import { addVisit, getByDate, getRecent, hashIp, dateKey } from './store'
 import { classifyVisit } from './classifier'
+import { recordAggregate } from './aggregates'
 import type { Visit, DayStats } from './types'
 
 export async function logVisit(params: {
@@ -15,7 +16,7 @@ export async function logVisit(params: {
   const existing = await getByDate(dk)
   const isReturning = existing.some(v => v.visitorId === visitorId)
 
-  return addVisit({
+  const visit = await addVisit({
     timestamp: new Date().toISOString(),
     dateKey: dk,
     path: params.path,
@@ -26,6 +27,8 @@ export async function logVisit(params: {
     isReturning,
     site: params.site,
   })
+  try { await recordAggregate(visit) } catch (e) { console.error('[aggregate]', e) }
+  return visit
 }
 
 export async function recentVisits(limit = 50): Promise<Visit[]> {

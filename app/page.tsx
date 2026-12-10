@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import type { Visit, DayStats } from '@/lib/types'
+import ClientsPanel from '@/components/ClientsPanel'
 
 const todayKey = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date())
@@ -12,7 +13,7 @@ export default function Dashboard() {
   const [allVisits,  setAllVisits]  = useState<Visit[]>([])
   const [stats,      setStats]      = useState<DayStats | null>(null)
   const [lastUpdate, setLastUpdate] = useState('')
-  const [tab,        setTab]        = useState<'live' | 'setup'>('live')
+  const [tab,        setTab]        = useState<'live' | 'setup' | 'clients'>('live')
 
   const fetchData = useCallback(async () => {
     const [vr, sr, keyr] = await Promise.all([
@@ -97,12 +98,12 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-800 pb-0">
-        {(['live', 'setup'] as const).map(t => (
+        {(['live', 'clients', 'setup'] as const).map(t => (
           <button key={t} onClick={() => setTab(t)}
             className={`px-4 py-2 text-sm rounded-t-lg transition-colors ${
               tab === t ? 'bg-gray-800 text-white' : 'text-gray-500 hover:text-gray-300'
             }`}>
-            {t === 'live' ? '📡 כניסות חיות' : '⚙️ חיבור אתר חדש'}
+            {t === 'live' ? '📡 כניסות חיות' : t === 'clients' ? '👥 לקוחות' : '⚙️ חיבור אתר חדש'}
           </button>
         ))}
         <div className="flex-1" />
@@ -168,6 +169,9 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
           </table>
         </div>
       )}
+
+      {/* Clients tab */}
+      {tab === 'clients' && <ClientsPanel />}
 
       {/* Setup tab */}
       {tab === 'setup' && (
