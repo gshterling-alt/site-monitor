@@ -27,24 +27,54 @@ export async function recordAggregate(v: Visit): Promise<void> {
   const last = await redis.get<number>(sessKey)
   await redis.set(sessKey, now, { ex: SESSION_GAP_SEC })
 
+  const name = v.botName ?? 'Unknown Bot'
+  const cat  = v.botCategory ?? 'other'
+
+  // Track first-seen date per bot (only set if key doesn't exist)
+  const firstSeenKey = `${name}|firstSeen`
+  const existing = await redis.hget<string>(key, firstSeenKey)
+  if (!existing) {
+    await redis.hset(key, { [firstSeenKey]: v.timestamp })
+  }
+
   const p = redis.pipeline()
   p.hincrby(key, `${month}|bots`, 1)
+  p.hincrby(key, `${month}|bot|${name}`, 1)
+  p.hincrby(key, `${month}|cat|${cat}`, 1)
   if (last == null) p.hincrby(key, `${month}|botSess`, 1)
   else p.hincrby(key, `${month}|botSec`, Math.max(0, Math.round((now - last) / 1000)))
   await p.exec()
 }
 
 export async function monthlyAggregates(site: string): Promise<MonthRow[]> {
-  const raw = await redis.hgetall<Record<string, number>>(`sm:agg:${hostOf(site)}`)
+  const raw = await redis.hgetall<Record<string, string>>(`sm:agg:${hostOf(site)}`)
   const months = new Map<string, MonthRow>()
   for (const [field, val] of Object.entries(raw ?? {})) {
-    const [month, metric] = field.split('|')
-    const row = months.get(month) ?? { month, humans: 0, bots: 0, botSeconds: 0 }
+    if (field.includes('|firstSeen')) continue
+    const parts = field.split('|')
+    const month = parts[0]
+    const metric = parts.slice(1).join('|')
+    if (!/^\d{4}-\d{2}$/.test(month)) continue
+    const row = months.get(month) ?? { month, humans: 0, bots: 0, botSeconds: 0, byBot: {}, byCategory: {} }
     const n = Number(val) || 0
     if (metric === 'humans') row.humans = n
     else if (metric === 'bots') row.bots = n
     else if (metric === 'botSec') row.botSeconds = n
+    else if (metric.startsWith('bot|')) { row.byBot![metric.slice(4)] = n }
+    else if (metric.startsWith('cat|')) { row.byCategory![metric.slice(4)] = n }
     months.set(month, row)
   }
   return [...months.values()].sort((a, b) => a.month.localeCompare(b.month))
+}
+
+/** Returns Map<botName, firstSeenISO> for a given site. */
+export async function botFirstSeenMap(site: string): Promise<Map<string, string>> {
+  const raw = await redis.hgetall<Record<string, string>>(`sm:agg:${hostOf(site)}`)
+  const out = new Map<string, string>()
+  for (const [field, val] of Object.entries(raw ?? {})) {
+    if (!field.endsWith('|firstSeen')) continue
+    const name = field.replace(/\|firstSeen$/, '')
+    out.set(name, val)
+  }
+  return out
 }

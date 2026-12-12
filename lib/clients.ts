@@ -40,6 +40,24 @@ export async function updateClient(token: string, patch: Partial<Pick<Client, 'n
   return next
 }
 
+export async function updateClientAuth(token: string, patch: { passwordHash?: string; apiKey?: string }): Promise<Client | null> {
+  const c = await getClient(token)
+  if (!c) return null
+  const next: Client = { ...c, ...patch }
+  await redis.hset(KEY, { [token]: next })
+  return next
+}
+
+export async function resetClientPassword(token: string): Promise<Client | null> {
+  const c = await getClient(token)
+  if (!c) return null
+  const next: Client = { ...c, passwordHash: undefined }
+  // Remove passwordHash key
+  const { passwordHash: _, ...rest } = next
+  await redis.hset(KEY, { [token]: rest })
+  return rest as Client
+}
+
 export async function listClients(): Promise<Client[]> {
   const all = await redis.hgetall<Record<string, Client>>(KEY)
   return Object.values(all ?? {}).map(withDefaults).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -49,6 +67,12 @@ export async function getClient(token: string): Promise<Client | null> {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null
   const c = await redis.hget<Client>(KEY, token)
   return c ? withDefaults(c) : null
+}
+
+export async function getClientByHost(host: string): Promise<Client | null> {
+  const all = await listClients()
+  const h = hostOf(host)
+  return all.find(c => hostOf(c.site) === h) ?? null
 }
 
 export async function deleteClient(token: string): Promise<void> {
@@ -79,7 +103,7 @@ export function lastDays(days: number, end = new Date()): string[] {
  * visitor + bot less than SESSION_GAP_SEC apart form one session; a session's
  * time is the span from its first to its last request (a single hit counts 0s).
  */
-export function botBreakdown(visits: Visit[]): BotRow[] {
+export function botBreakdown(visits: Visit[], firstSeenMap?: Map<string, string>): BotRow[] {
   const groups = new Map<string, Visit[]>()
   for (const v of visits) {
     if (v.visitType !== 'ai_bot') continue
@@ -90,7 +114,8 @@ export function botBreakdown(visits: Visit[]): BotRow[] {
   const rows = new Map<string, BotRow>()
   for (const [k, g] of groups) {
     const name = k.split('|')[0]
-    const row = rows.get(name) ?? { name, visits: 0, sessions: 0, seconds: 0 }
+    const category = g[0].botCategory
+    const row = rows.get(name) ?? { name, category, visits: 0, sessions: 0, seconds: 0 }
     const ts = g.map(v => Date.parse(v.timestamp)).sort((a, b) => a - b)
     let start = ts[0], prev = ts[0]
     row.sessions++
@@ -100,10 +125,15 @@ export function botBreakdown(visits: Visit[]): BotRow[] {
     }
     row.seconds += (prev - start) / 1000
     row.visits += g.length
+    if (!row.category && category) row.category = category
     rows.set(name, row)
   }
   return [...rows.values()]
-    .map(r => ({ ...r, seconds: Math.round(r.seconds) }))
+    .map(r => ({
+      ...r,
+      seconds: Math.round(r.seconds),
+      firstSeen: firstSeenMap?.get(r.name),
+    }))
     .sort((a, b) => b.visits - a.visits)
 }
 
@@ -117,11 +147,19 @@ export function mergeMonthly(agg: MonthRow[], visits: Visit[]): MonthRow[] {
   }
   for (const [month, vs] of byMonth) {
     const bots = botBreakdown(vs)
+    const byBot: Record<string, number> = {}
+    const byCategory: Record<string, number> = {}
+    for (const b of bots) {
+      byBot[b.name] = b.visits
+      if (b.category) byCategory[b.category] = (byCategory[b.category] ?? 0) + b.visits
+    }
     raw.set(month, {
       month,
       humans: vs.filter(v => v.visitType !== 'ai_bot').length,
       bots: vs.length - vs.filter(v => v.visitType !== 'ai_bot').length,
       botSeconds: bots.reduce((s, b) => s + b.seconds, 0),
+      byBot,
+      byCategory,
     })
   }
   const out = new Map(raw)
@@ -132,6 +170,8 @@ export function mergeMonthly(agg: MonthRow[], visits: Visit[]): MonthRow[] {
       humans: Math.max(a.humans, r.humans),
       bots: Math.max(a.bots, r.bots),
       botSeconds: Math.max(a.botSeconds, r.botSeconds),
+      byBot: { ...a.byBot, ...r.byBot },
+      byCategory: { ...a.byCategory, ...r.byCategory },
     } : a)
   }
   return [...out.values()].sort((a, b) => a.month.localeCompare(b.month))
@@ -143,7 +183,7 @@ function countBy(vs: Visit[], key: (v: Visit) => string) {
   return Object.entries(o).sort((a, b) => b[1] - a[1])
 }
 
-export function summarize(client: Client, siteVisits: Visit[], agg: MonthRow[], days: number): ClientSummary {
+export function summarize(client: Client, siteVisits: Visit[], agg: MonthRow[], days: number, firstSeenMap?: Map<string, string>): ClientSummary {
   const keys = lastDays(days)
   const inRange = new Set(keys)
   const prevKeys = new Set(lastDays(days, new Date(Date.now() - days * 86_400_000)))
@@ -159,12 +199,44 @@ export function summarize(client: Client, siteVisits: Visit[], agg: MonthRow[], 
     if (v.visitType === 'ai_bot') d.bots++; else d.humans++
   }
 
+  // Hourly distribution (0–23)
+  const hourlyMap = new Map<number, { hour: number; humans: number; bots: number }>()
+  for (let h = 0; h < 24; h++) hourlyMap.set(h, { hour: h, humans: 0, bots: 0 })
+  for (const v of visits) {
+    const h = new Date(v.timestamp).getHours()
+    const slot = hourlyMap.get(h)!
+    if (v.visitType === 'ai_bot') slot.bots++; else slot.humans++
+  }
+
+  // Heatmap: weekday × hour
+  const heatMap = new Map<string, { weekday: number; hour: number; humans: number; bots: number }>()
+  for (const v of visits) {
+    const d = new Date(v.timestamp)
+    const weekday = d.getDay()
+    const hour = d.getHours()
+    const k = `${weekday}:${hour}`
+    const slot = heatMap.get(k) ?? { weekday, hour, humans: 0, bots: 0 }
+    if (v.visitType === 'ai_bot') slot.bots++; else slot.humans++
+    heatMap.set(k, slot)
+  }
+
+  // Category totals
+  const categoryTotals: Record<string, number> = {}
+  for (const v of botsV) {
+    const cat = v.botCategory ?? 'other'
+    categoryTotals[cat] = (categoryTotals[cat] ?? 0) + 1
+  }
+
   const humanIds = new Set(humansV.map(v => v.visitorId))
   const returningIds = new Set(humansV.filter(v => v.isReturning).map(v => v.visitorId))
-  const bots = botBreakdown(visits)
+  const bots = botBreakdown(visits, firstSeenMap)
 
   return {
-    client: { name: client.name, site: client.site, pricePerVisit: client.pricePerVisit, currency: client.currency },
+    client: {
+      name: client.name, site: client.site,
+      pricePerVisit: client.pricePerVisit, currency: client.currency,
+      usingDefaultPassword: !client.passwordHash,
+    },
     range: { from: keys[0], to: keys[keys.length - 1], days },
     totals: {
       total: visits.length,
@@ -185,10 +257,13 @@ export function summarize(client: Client, siteVisits: Visit[], agg: MonthRow[], 
     topPaths: countBy(humansV, v => v.path).slice(0, 10).map(([path, count]) => ({ path, count })),
     topBotPaths: countBy(botsV, v => v.path).slice(0, 10).map(([path, count]) => ({ path, count })),
     monthly: mergeMonthly(agg, siteVisits),
-    recent: visits.slice(0, 50).map(v => ({
+    recent: visits.slice(0, 100).map(v => ({
       timestamp: v.timestamp, path: v.path, visitType: v.visitType,
-      botName: v.botName, isReturning: v.isReturning,
+      botName: v.botName, botCategory: v.botCategory, isReturning: v.isReturning,
     })),
+    categoryTotals: categoryTotals as Record<import('./types').BotCategory, number>,
+    hourly: [...hourlyMap.values()].sort((a, b) => a.hour - b.hour),
+    heatmap: [...heatMap.values()],
   }
 }
 

@@ -9,7 +9,7 @@ export async function logVisit(params: {
   ip: string
   site: string
 }): Promise<Visit> {
-  const { type, botName } = classifyVisit(params.userAgent)
+  const { type, botName, botCategory } = classifyVisit(params.userAgent)
   const visitorId = hashIp(params.ip)
   const dk = dateKey()
 
@@ -22,6 +22,7 @@ export async function logVisit(params: {
     path: params.path,
     visitType: type,
     botName,
+    botCategory,
     userAgent: params.userAgent,
     visitorId,
     isReturning,
