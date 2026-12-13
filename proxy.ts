@@ -49,8 +49,10 @@ export async function proxy(req: NextRequest) {
     pathname.startsWith('/api/auth/') ||
     pathname.startsWith('/api/admin/login') ||
     pathname.startsWith('/api/admin/logout') ||
+    pathname.startsWith('/api/auth/') ||
     pathname === '/login' ||
     pathname === '/admin/login' ||
+    pathname === '/entry' ||
     pathname.startsWith('/client/')   // legacy token links remain open
   ) {
     return NextResponse.next()
@@ -61,7 +63,7 @@ export async function proxy(req: NextRequest) {
     const host = await verifyCookie(req.cookies.get('sm_session')?.value ?? '', 'client')
     if (!host) {
       if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-      return NextResponse.redirect(new URL('/login', req.url))
+      return NextResponse.redirect(new URL('/entry', req.url))
     }
     const res = NextResponse.next()
     res.headers.set('x-portal-host', host)
@@ -85,7 +87,8 @@ export async function proxy(req: NextRequest) {
     const ok = await verifyCookie(req.cookies.get('sm_admin')?.value ?? '', 'admin')
     if (!ok) {
       if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-      return NextResponse.redirect(new URL('/admin/login', req.url))
+      // Root path → unified entry page; other admin paths → admin login directly
+      return NextResponse.redirect(new URL(pathname === '/' ? '/entry' : '/admin/login', req.url))
     }
     return NextResponse.next()
   }
