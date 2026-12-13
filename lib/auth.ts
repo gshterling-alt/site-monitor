@@ -105,11 +105,11 @@ export function makeSessionCookie(host: string): { name: string; value: string; 
     name: SESSION_COOKIE,
     value,
     options: {
-      HttpOnly: true,
-      Secure: process.env.NODE_ENV === 'production',
-      SameSite: 'Lax',
-      Path: '/',
-      MaxAge: TTL_MS / 1000,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: TTL_MS / 1000,
     },
   }
 }
@@ -131,11 +131,11 @@ export function makeAdminCookie(): { name: string; value: string; options: Recor
     name: ADMIN_COOKIE,
     value,
     options: {
-      HttpOnly: true,
-      Secure: process.env.NODE_ENV === 'production',
-      SameSite: 'Lax',
-      Path: '/',
-      MaxAge: TTL_MS / 1000,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: TTL_MS / 1000,
     },
   }
 }
@@ -152,5 +152,5 @@ export const SESSION_COOKIE_NAME = SESSION_COOKIE
 export const ADMIN_COOKIE_NAME   = ADMIN_COOKIE
 
 export function clearCookie(name: string): { name: string; value: string; options: Record<string, string | boolean | number> } {
-  return { name, value: '', options: { HttpOnly: true, Path: '/', MaxAge: 0 } }
+  return { name, value: '', options: { httpOnly: true, path: '/', maxAge: 0 } }
 }
