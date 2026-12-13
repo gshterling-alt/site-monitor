@@ -58,7 +58,7 @@ export default function PortalDashboard() {
 
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST' })
-    router.push('/login')
+    router.push('/entry')
   }
 
   if (error) return (
@@ -596,7 +596,7 @@ function SettingsTab({ site }: { site: string }) {
 
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST' })
-    router.push('/login')
+    router.push('/entry')
   }
 
   const inp = 'w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500'

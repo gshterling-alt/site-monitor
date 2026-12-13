@@ -62,7 +62,15 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-blue-400">🔍 Site Monitor</h1>
-        {lastUpdate && <span className="text-xs text-gray-500">עדכון: {lastUpdate}</span>}
+        <div className="flex items-center gap-3">
+          {lastUpdate && <span className="text-xs text-gray-500">עדכון: {lastUpdate}</span>}
+          <button onClick={async () => {
+            await fetch('/api/admin/logout', { method: 'POST' })
+            window.location.href = '/entry'
+          }} className="text-xs text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg transition-colors">
+            יציאה ↩
+          </button>
+        </div>
       </div>
 
       {/* Filter input */}
