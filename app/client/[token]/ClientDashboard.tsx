@@ -64,6 +64,11 @@ export default function ClientDashboard({ token }: { token: string }) {
         <Kpi label="👤 כניסות אנשים" value={fmt(t.humans)} delta={delta(t.humans, data.previous.humans)} />
         <Kpi label="מבקרים ייחודיים" value={fmt(t.uniqueVisitors)} sub={`${t.returningPct}% חוזרים`} />
         <Kpi label="סה״כ כניסות" value={fmt(t.total)} delta={delta(t.total, data.previous.total)} />
+        {t.blocked > 0 && (
+          <Kpi label="🚫 בוטים שנחסמו" value={fmt(t.blocked)}
+            sub={t.bots ? `${Math.round((t.blocked / t.bots) * 100)}% מכלל הבוטים` : undefined}
+            blocked />
+        )}
       </section>
       <p className="-mt-2 text-xs text-gray-500">השינוי באחוזים הוא לעומת {days} הימים שלפני כן.</p>
 
@@ -128,12 +133,20 @@ export default function ClientDashboard({ token }: { token: string }) {
           </button>
         )}>
         {data.recent.length === 0 ? <Empty>אין כניסות בתקופה זו</Empty> : (
-          <Table head={['זמן', 'דף', 'סוג', 'כלי']}
-            rows={(allRecent ? data.recent : data.recent.slice(0, 15)).map(v => [
-              fmtTime(v.timestamp), <span key="p" dir="ltr" className="font-mono text-blue-300">{v.path}</span>,
-              v.visitType === 'ai_bot' ? '🤖 לא-אנושי' : v.isReturning ? '👤 אדם · חוזר' : '👤 אדם',
-              v.botName ?? '',
-            ])} />
+          <Table head={['זמן', 'דף', 'סוג', 'סטטוס', 'כלי']}
+            rows={(allRecent ? data.recent : data.recent.slice(0, 15)).map(v => {
+              const isBlocked = v.path.startsWith('[חסום]')
+              const displayPath = isBlocked ? v.path.replace('[חסום] ', '') : v.path
+              return [
+                fmtTime(v.timestamp),
+                <span key="p" dir="ltr" className="font-mono text-blue-300">{displayPath}</span>,
+                v.visitType === 'ai_bot' ? '🤖 לא-אנושי' : v.isReturning ? '👤 אדם · חוזר' : '👤 אדם',
+                isBlocked
+                  ? <span key="s" className="inline-flex items-center gap-1 rounded-full bg-red-900/50 border border-red-700/50 px-2 py-0.5 text-xs font-medium text-red-300">🚫 חסום</span>
+                  : <span key="s" className="inline-flex items-center gap-1 rounded-full bg-green-900/30 border border-green-800/40 px-2 py-0.5 text-xs font-medium text-green-400">✅ נכנס</span>,
+                v.botName ?? '',
+              ]
+            })} />
         )}
       </Card>
 
@@ -306,9 +319,9 @@ function Card({ title, action, children }: { title: string; action?: React.React
   )
 }
 
-function Kpi({ label, value, sub, delta, accent }: { label: string; value: string; sub?: string; delta?: number | null; accent?: boolean }) {
+function Kpi({ label, value, sub, delta, accent, blocked }: { label: string; value: string; sub?: string; delta?: number | null; accent?: boolean; blocked?: boolean }) {
   return (
-    <div className={`rounded-xl border p-4 ${accent ? 'border-orange-800 bg-orange-950/30' : 'border-gray-800 bg-gray-900'}`}>
+    <div className={`rounded-xl border p-4 ${blocked ? 'border-red-800 bg-red-950/30' : accent ? 'border-orange-800 bg-orange-950/30' : 'border-gray-800 bg-gray-900'}`}>
       <div className="text-xs text-gray-400">{label}</div>
       <div className="mt-1 text-2xl font-bold tabular-nums">{value}</div>
       <div className="mt-1 flex gap-2 text-xs text-gray-500">

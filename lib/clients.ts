@@ -158,6 +158,7 @@ export function mergeMonthly(agg: MonthRow[], visits: Visit[]): MonthRow[] {
       humans: vs.filter(v => v.visitType !== 'ai_bot').length,
       bots: vs.length - vs.filter(v => v.visitType !== 'ai_bot').length,
       botSeconds: bots.reduce((s, b) => s + b.seconds, 0),
+      blocked: vs.filter(v => v.path.startsWith('[חסום]')).length,
       byBot,
       byCategory,
     })
@@ -170,6 +171,7 @@ export function mergeMonthly(agg: MonthRow[], visits: Visit[]): MonthRow[] {
       humans: Math.max(a.humans, r.humans),
       bots: Math.max(a.bots, r.bots),
       botSeconds: Math.max(a.botSeconds, r.botSeconds),
+      blocked: Math.max(a.blocked ?? 0, r.blocked ?? 0),
       byBot: { ...a.byBot, ...r.byBot },
       byCategory: { ...a.byCategory, ...r.byCategory },
     } : a)
@@ -192,6 +194,7 @@ export function summarize(client: Client, siteVisits: Visit[], agg: MonthRow[], 
   const prev = siteVisits.filter(v => prevKeys.has(v.dateKey))
   const humansV = visits.filter(v => v.visitType !== 'ai_bot')
   const botsV = visits.filter(v => v.visitType === 'ai_bot')
+  const blockedV = visits.filter(v => v.path.startsWith('[חסום]'))
 
   const daily = new Map(keys.map(k => [k, { date: k, humans: 0, bots: 0 }]))
   for (const v of visits) {
@@ -242,6 +245,7 @@ export function summarize(client: Client, siteVisits: Visit[], agg: MonthRow[], 
       total: visits.length,
       humans: humansV.length,
       bots: botsV.length,
+      blocked: blockedV.length,
       botSessions: bots.reduce((s, b) => s + b.sessions, 0),
       botSeconds: bots.reduce((s, b) => s + b.seconds, 0),
       uniqueVisitors: humanIds.size,

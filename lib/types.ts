@@ -62,6 +62,7 @@ export interface ClientSummary {
     total: number
     humans: number
     bots: number
+    blocked: number
     botSessions: number
     botSeconds: number
     uniqueVisitors: number

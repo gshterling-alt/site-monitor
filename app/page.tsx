@@ -176,13 +176,10 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
                       </span>
                     </td>
                     <td className="px-4 py-2">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                        blocked
-                          ? 'bg-red-900/60 text-red-300'
-                          : 'bg-gray-800 text-gray-400'
-                      }`}>
-                        {blocked ? '⛔ חסום' : '✅ נכנס'}
-                      </span>
+                      {blocked
+                        ? <span className="inline-flex items-center gap-1 rounded-full bg-red-900/50 border border-red-700/50 px-2 py-0.5 text-xs font-medium text-red-300">🚫 חסום</span>
+                        : <span className="inline-flex items-center gap-1 rounded-full bg-green-900/30 border border-green-800/40 px-2 py-0.5 text-xs font-medium text-green-400">✅ נכנס</span>
+                      }
                     </td>
                     <td className="px-4 py-2 text-gray-500 text-xs">{v.botName ?? ''}</td>
                   </tr>
