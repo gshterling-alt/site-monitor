@@ -8,8 +8,9 @@ import BarChart from '@/components/BarChart'
 import Heatmap from '@/components/Heatmap'
 import { categoryLabel, CATEGORY_COLORS } from '@/lib/classifier'
 
-const HUMAN = '#338ced'
-const BOT   = '#e76624'
+const HUMAN   = '#338ced'
+const BOT     = '#e76624'
+const BLOCKED = '#dc2626'
 
 type Tab = 'overview' | 'bots' | 'analytics' | 'monthly' | 'visits' | 'requests' | 'settings'
 
@@ -78,7 +79,7 @@ export default function PortalDashboard() {
           <p className="text-sm text-gray-400" dir="ltr">{host}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Segmented value={days} onChange={setDays} options={[[7, '7 ימים'], [30, '30 ימים'], [90, '90 ימים']]} />
+          <Segmented value={days} onChange={setDays} options={[[1, 'היום'], [7, '7 ימים'], [30, '30 ימים'], [90, '90 ימים']]} />
           {updated && <span className="text-xs text-gray-500">עודכן {updated}</span>}
           <button onClick={logout} className="text-xs text-gray-400 hover:text-white bg-gray-800 px-3 py-1.5 rounded-lg">יציאה</button>
         </div>
@@ -134,17 +135,24 @@ function OverviewTab({ data }: { data: ClientSummary }) {
         <Kpi label="👤 אנשים" value={fmt(t.humans)} delta={delta(t.humans, data.previous.humans)} />
         <Kpi label="מבקרים ייחודיים" value={fmt(t.uniqueVisitors)} sub={`${t.returningPct}% חוזרים`} />
         <Kpi label="סה״כ כניסות" value={fmt(t.total)} delta={delta(t.total, data.previous.total)} />
+        <Kpi label="🚫 בוטים שנחסמו" value={fmt(t.blocked)}
+          sub={t.bots && t.blocked > 0 ? `${Math.round((t.blocked / t.bots) * 100)}% מכלל הבוטים` : 'אין חסימות בתקופה זו'}
+          blocked={t.blocked > 0} />
       </section>
       <p className="text-xs text-gray-500">השינוי לעומת {data.range.days} הימים הקודמים.</p>
       <Card title="כניסות ביום — אנשים מול לא-אנושיים"
         action={<button onClick={() => setShowTable(s => !s)} className="text-xs text-blue-400 hover:underline">{showTable ? 'גרף' : 'טבלה'}</button>}>
         {showTable ? (
-          <Table head={['תאריך', 'אנשים', 'לא-אנושיים']} rows={[...data.daily].reverse().map(d => [fmtDay(d.date), fmt(d.humans), fmt(d.bots)])} />
+          <Table head={['תאריך', 'אנשים', 'לא-אנושיים', '⛔ נחסמו']} rows={[...data.daily].reverse().map(d => [fmtDay(d.date), fmt(d.humans), fmt(d.bots), fmt(d.blocked)])} />
         ) : (
           <>
-            <Legend items={[{ name: 'אנשים', color: HUMAN }, { name: 'לא-אנושיים', color: BOT }]} />
+            <Legend items={[{ name: 'אנשים', color: HUMAN }, { name: 'לא-אנושיים', color: BOT }, { name: 'נחסמו', color: BLOCKED }]} />
             <LineChart ariaLabel="כניסות ביום" labels={data.daily.map(d => d.date)} formatLabel={fmtDay}
-              series={[{ name: 'אנשים', color: HUMAN, values: data.daily.map(d => d.humans) }, { name: 'לא-אנושיים', color: BOT, values: data.daily.map(d => d.bots) }]} />
+              series={[
+                { name: 'אנשים', color: HUMAN, values: data.daily.map(d => d.humans) },
+                { name: 'לא-אנושיים', color: BOT, values: data.daily.map(d => d.bots) },
+                { name: 'נחסמו', color: BLOCKED, values: data.daily.map(d => d.blocked) },
+              ]} />
           </>
         )}
       </Card>
@@ -653,9 +661,9 @@ function Card({ title, action, children }: { title: string; action?: React.React
   )
 }
 
-function Kpi({ label, value, sub, delta: d, accent }: { label: string; value: string; sub?: string; delta?: number | null; accent?: boolean }) {
+function Kpi({ label, value, sub, delta: d, accent, blocked }: { label: string; value: string; sub?: string; delta?: number | null; accent?: boolean; blocked?: boolean }) {
   return (
-    <div className={`rounded-xl border p-4 ${accent ? 'border-orange-800 bg-orange-950/30' : 'border-gray-800 bg-gray-900'}`}>
+    <div className={`rounded-xl border p-4 ${blocked ? 'border-red-800 bg-red-950/30' : accent ? 'border-orange-800 bg-orange-950/30' : 'border-gray-800 bg-gray-900'}`}>
       <div className="text-xs text-gray-400">{label}</div>
       <div className="mt-1 text-2xl font-bold tabular-nums">{value}</div>
       <div className="mt-1 flex gap-2 text-xs text-gray-500">
