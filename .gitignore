@@ -6,3 +6,5 @@ reports/
 
 .vercel
 .env*
+
+tsconfig.tsbuildinfo
