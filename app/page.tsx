@@ -98,10 +98,11 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-4 gap-3">
         <Stat label="סה״כ" value={visits.length} color="blue" />
         <Stat label="👤 אנשים" value={visits.filter(v => v.visitType === 'human').length} color="green" />
         <Stat label="🤖 בוטים" value={visits.filter(v => v.visitType === 'ai_bot').length} color="yellow" />
+        <Stat label="⛔ חסומים" value={visits.filter(v => v.path.startsWith('[חסום]')).length} color="red" />
       </div>
 
       {/* Tabs */}
@@ -143,36 +144,50 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
                 <th className="text-right px-4 py-2">אתר</th>
                 <th className="text-right px-4 py-2">נתיב</th>
                 <th className="text-right px-4 py-2">סוג</th>
+                <th className="text-right px-4 py-2">סטטוס</th>
                 <th className="text-right px-4 py-2">פרטים</th>
               </tr>
             </thead>
             <tbody>
               {visits.length === 0 && (
-                <tr><td colSpan={5} className="text-center py-10 text-gray-500 text-xs">
+                <tr><td colSpan={6} className="text-center py-10 text-gray-500 text-xs">
                   {filterUrl ? 'אין כניסות לאתר זה' : 'אין כניסות עדיין'}
                 </td></tr>
               )}
-              {visits.map((v, i) => (
-                <tr key={v.id ?? i} className="border-b border-gray-800/40 hover:bg-gray-800/30">
-                  <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
-                    {new Date(v.timestamp).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem' })}
-                  </td>
-                  <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
-                    {(() => { try { return new URL(v.site).hostname } catch { return v.site } })()}
-                  </td>
-                  <td className="px-4 py-2 font-mono text-xs text-blue-300" dir="ltr">{v.path}</td>
-                  <td className="px-4 py-2">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                      v.visitType === 'ai_bot'
-                        ? 'bg-yellow-900/60 text-yellow-300'
-                        : 'bg-green-900/60 text-green-300'
-                    }`}>
-                      {v.visitType === 'ai_bot' ? '🤖 בוט' : '👤 אדם'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2 text-gray-500 text-xs">{v.botName ?? ''}</td>
-                </tr>
-              ))}
+              {visits.map((v, i) => {
+                const blocked = v.path.startsWith('[חסום]')
+                const displayPath = blocked ? v.path.replace('[חסום] ', '') : v.path
+                return (
+                  <tr key={v.id ?? i} className={`border-b border-gray-800/40 hover:bg-gray-800/30 ${blocked ? 'bg-red-950/20' : ''}`}>
+                    <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
+                      {new Date(v.timestamp).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem' })}
+                    </td>
+                    <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
+                      {(() => { try { return new URL(v.site).hostname } catch { return v.site } })()}
+                    </td>
+                    <td className="px-4 py-2 font-mono text-xs text-blue-300" dir="ltr">{displayPath}</td>
+                    <td className="px-4 py-2">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                        v.visitType === 'ai_bot'
+                          ? 'bg-yellow-900/60 text-yellow-300'
+                          : 'bg-green-900/60 text-green-300'
+                      }`}>
+                        {v.visitType === 'ai_bot' ? '🤖 בוט' : '👤 אדם'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                        blocked
+                          ? 'bg-red-900/60 text-red-300'
+                          : 'bg-gray-800 text-gray-400'
+                      }`}>
+                        {blocked ? '⛔ חסום' : '✅ נכנס'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2 text-gray-500 text-xs">{v.botName ?? ''}</td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -208,11 +223,12 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
   )
 }
 
-function Stat({ label, value, color }: { label: string; value: number; color: 'blue' | 'green' | 'yellow' }) {
+function Stat({ label, value, color }: { label: string; value: number; color: 'blue' | 'green' | 'yellow' | 'red' }) {
   const cls = {
     blue:   'border-blue-800   bg-blue-950/40   text-blue-400',
     green:  'border-green-800  bg-green-950/40  text-green-400',
     yellow: 'border-yellow-800 bg-yellow-950/40 text-yellow-400',
+    red:    'border-red-800    bg-red-950/40    text-red-400',
   }[color]
   return (
     <div className={`rounded-xl border p-4 ${cls}`}>
