@@ -196,10 +196,12 @@ export function summarize(client: Client, siteVisits: Visit[], agg: MonthRow[], 
   const botsV = visits.filter(v => v.visitType === 'ai_bot')
   const blockedV = visits.filter(v => v.path.startsWith('[חסום]'))
 
-  const daily = new Map(keys.map(k => [k, { date: k, humans: 0, bots: 0 }]))
+  const daily = new Map(keys.map(k => [k, { date: k, humans: 0, bots: 0, blocked: 0 }]))
   for (const v of visits) {
     const d = daily.get(v.dateKey)!
-    if (v.visitType === 'ai_bot') d.bots++; else d.humans++
+    if (v.path.startsWith('[חסום]')) d.blocked++
+    else if (v.visitType === 'ai_bot') d.bots++
+    else d.humans++
   }
 
   // Hourly distribution (0–23)

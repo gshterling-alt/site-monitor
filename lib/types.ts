@@ -69,7 +69,7 @@ export interface ClientSummary {
     returningPct: number
   }
   previous: { total: number; humans: number; bots: number }
-  daily: { date: string; humans: number; bots: number }[]
+  daily: { date: string; humans: number; bots: number; blocked: number }[]
   bots: BotRow[]
   topPaths: { path: string; count: number }[]
   topBotPaths: { path: string; count: number }[]

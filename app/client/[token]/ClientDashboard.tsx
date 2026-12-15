@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ClientSummary, MonthRow } from '@/lib/types'
 import LineChart, { Legend } from '@/components/LineChart'
 
-const HUMAN = '#338ced'   // categorical slot 1 (dark)
-const BOT   = '#e76624'   // categorical slot 2 (dark)
+const HUMAN   = '#338ced'
+const BOT     = '#e76624'
+const BLOCKED = '#dc2626'
 const FORECAST_MONTHS = 6
 
 export default function ClientDashboard({ token }: { token: string }) {
@@ -74,14 +75,15 @@ export default function ClientDashboard({ token }: { token: string }) {
       <Card title={`כניסות ביום — אנשים מול כלים לא-אנושיים (${days} ימים)`}
         action={<button onClick={() => setShowTable(s => !s)} className="text-xs text-blue-400 hover:underline">{showTable ? 'הצג גרף' : 'הצג כטבלה'}</button>}>
         {showTable ? (
-          <Table head={['תאריך', 'אנשים', 'לא-אנושיים']} rows={[...data.daily].reverse().map(d => [fmtDay(d.date), fmt(d.humans), fmt(d.bots)])} />
+          <Table head={['תאריך', 'אנשים', 'לא-אנושיים', '⛔ נחסמו']} rows={[...data.daily].reverse().map(d => [fmtDay(d.date), fmt(d.humans), fmt(d.bots), fmt(d.blocked)])} />
         ) : (
           <>
-            <Legend items={[{ name: 'אנשים', color: HUMAN }, { name: 'לא-אנושיים', color: BOT }]} />
+            <Legend items={[{ name: 'אנשים', color: HUMAN }, { name: 'לא-אנושיים', color: BOT }, { name: 'נחסמו', color: BLOCKED }]} />
             <LineChart ariaLabel="כניסות ביום" labels={data.daily.map(d => d.date)} formatLabel={fmtDay}
               series={[
                 { name: 'אנשים', color: HUMAN, values: data.daily.map(d => d.humans) },
                 { name: 'לא-אנושיים', color: BOT, values: data.daily.map(d => d.bots) },
+                { name: 'נחסמו', color: BLOCKED, values: data.daily.map(d => d.blocked) },
               ]} />
           </>
         )}
