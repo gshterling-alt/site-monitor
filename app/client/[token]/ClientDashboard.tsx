@@ -270,8 +270,19 @@ function Monthly({ token, monthly, price, currency }: { token: string; monthly: 
         </div>
       )}>
       {months.length === 0 ? <Empty>אין עדיין נתונים חודשיים</Empty> : (
-        <Table head={['חודש', 'אנשים', 'לא-אנושיים', 'זמן כלים באתר', 'עלות']}
-          rows={months.map(m => [fmtMonth(m.month), fmt(m.humans), fmt(m.bots), fmtDuration(m.botSeconds), fmtMoney(m.bots * price, currency)])} />
+        <Table head={['חודש', 'אנשים', 'לא-אנושיים', '⛔ נחסמו', '% חסימה', 'זמן כלים באתר', 'עלות']}
+          rows={months.map(m => {
+            const blockedPct = m.bots ? Math.round((m.blocked / m.bots) * 100) : 0
+            return [
+              fmtMonth(m.month),
+              fmt(m.humans),
+              fmt(m.bots),
+              <span key="b" className={m.blocked > 0 ? 'text-red-400 font-medium' : ''}>{fmt(m.blocked)}</span>,
+              <span key="p" className={blockedPct > 0 ? 'text-red-400' : 'text-gray-500'}>{blockedPct}%</span>,
+              fmtDuration(m.botSeconds),
+              fmtMoney(m.bots * price, currency),
+            ]
+          })} />
       )}
     </Card>
   )

@@ -41,6 +41,7 @@ export async function recordAggregate(v: Visit): Promise<void> {
   p.hincrby(key, `${month}|bots`, 1)
   p.hincrby(key, `${month}|bot|${name}`, 1)
   p.hincrby(key, `${month}|cat|${cat}`, 1)
+  if (v.path.startsWith('[חסום]')) p.hincrby(key, `${month}|blocked`, 1)
   if (last == null) p.hincrby(key, `${month}|botSess`, 1)
   else p.hincrby(key, `${month}|botSec`, Math.max(0, Math.round((now - last) / 1000)))
   await p.exec()
@@ -55,11 +56,12 @@ export async function monthlyAggregates(site: string): Promise<MonthRow[]> {
     const month = parts[0]
     const metric = parts.slice(1).join('|')
     if (!/^\d{4}-\d{2}$/.test(month)) continue
-    const row = months.get(month) ?? { month, humans: 0, bots: 0, botSeconds: 0, byBot: {}, byCategory: {} }
+    const row = months.get(month) ?? { month, humans: 0, bots: 0, botSeconds: 0, blocked: 0, byBot: {}, byCategory: {} }
     const n = Number(val) || 0
     if (metric === 'humans') row.humans = n
     else if (metric === 'bots') row.bots = n
     else if (metric === 'botSec') row.botSeconds = n
+    else if (metric === 'blocked') row.blocked = n
     else if (metric.startsWith('bot|')) { row.byBot![metric.slice(4)] = n }
     else if (metric.startsWith('cat|')) { row.byCategory![metric.slice(4)] = n }
     months.set(month, row)

@@ -50,6 +50,7 @@ export interface MonthRow {
   humans: number
   bots: number
   botSeconds: number
+  blocked: number          // bots blocked before accessing content
   byBot?: Record<string, number>       // botName → count
   byCategory?: Record<string, number>  // category → count
 }
