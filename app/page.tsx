@@ -14,10 +14,14 @@ export default function Dashboard() {
   const [stats,      setStats]      = useState<DayStats | null>(null)
   const [lastUpdate, setLastUpdate] = useState('')
   const [tab,        setTab]        = useState<'live' | 'setup' | 'clients'>('live')
+  const [dateFilter, setDateFilter] = useState<string>('')
 
   const fetchData = useCallback(async () => {
+    const visitsUrl = dateFilter
+      ? `/api/visits?date=${dateFilter}`
+      : '/api/visits?limit=200'
     const [vr, sr, keyr] = await Promise.all([
-      fetch('/api/visits?limit=200'),
+      fetch(visitsUrl),
       fetch(`/api/stats?date=${todayKey()}`),
       fetch('/api/set-site'),
     ])
@@ -25,7 +29,7 @@ export default function Dashboard() {
     if (sr.ok)   setStats(await sr.json())
     if (keyr.ok) setApiKey((await keyr.json()).apiKey ?? '')
     setLastUpdate(new Date().toLocaleTimeString('he-IL'))
-  }, [])
+  }, [dateFilter])
 
   useEffect(() => {
     fetchData()
@@ -104,6 +108,28 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
         <Stat label="🤖 בוטים" value={visits.filter(v => v.visitType === 'ai_bot').length} color="yellow" />
         <Stat label="⛔ חסומים" value={visits.filter(v => v.path.startsWith('[חסום]')).length} color="red" />
         <Stat label="↪ מנותבים" value={visits.filter(v => v.path.startsWith('[מנותב]')).length} color="purple" />
+      </div>
+
+      {/* Date filter */}
+      <div className="flex items-center gap-3">
+        <label className="text-sm text-gray-400 shrink-0">סנן לפי יום:</label>
+        <input
+          type="date" value={dateFilter} dir="ltr"
+          onChange={e => setDateFilter(e.target.value)}
+          className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-blue-500"
+        />
+        {dateFilter && (
+          <button onClick={() => setDateFilter('')}
+            className="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded-lg text-sm">
+            הצג הכל
+          </button>
+        )}
+        {dateFilter && (
+          <span className="text-xs text-blue-400">מציג כל הכניסות מ-{dateFilter}</span>
+        )}
+        {!dateFilter && (
+          <span className="text-xs text-gray-500">מציג 200 אחרונים</span>
+        )}
       </div>
 
       {/* Tabs */}
