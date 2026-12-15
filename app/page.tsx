@@ -98,11 +98,12 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-5 gap-3">
         <Stat label="סה״כ" value={visits.length} color="blue" />
         <Stat label="👤 אנשים" value={visits.filter(v => v.visitType === 'human').length} color="green" />
         <Stat label="🤖 בוטים" value={visits.filter(v => v.visitType === 'ai_bot').length} color="yellow" />
         <Stat label="⛔ חסומים" value={visits.filter(v => v.path.startsWith('[חסום]')).length} color="red" />
+        <Stat label="↪ מנותבים" value={visits.filter(v => v.path.startsWith('[מנותב]')).length} color="purple" />
       </div>
 
       {/* Tabs */}
@@ -156,9 +157,10 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
               )}
               {visits.map((v, i) => {
                 const blocked = v.path.startsWith('[חסום]')
-                const displayPath = blocked ? v.path.replace('[חסום] ', '') : v.path
+                const redirected = v.path.startsWith('[מנותב]')
+                const displayPath = blocked ? v.path.replace('[חסום] ', '') : redirected ? v.path.replace('[מנותב] ', '') : v.path
                 return (
-                  <tr key={v.id ?? i} className={`border-b border-gray-800/40 hover:bg-gray-800/30 ${blocked ? 'bg-red-950/20' : ''}`}>
+                  <tr key={v.id ?? i} className={`border-b border-gray-800/40 hover:bg-gray-800/30 ${blocked ? 'bg-red-950/20' : redirected ? 'bg-purple-950/20' : ''}`}>
                     <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
                       {new Date(v.timestamp).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem' })}
                     </td>
@@ -178,6 +180,8 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
                     <td className="px-4 py-2">
                       {blocked
                         ? <span className="inline-flex items-center gap-1 rounded-full bg-red-900/50 border border-red-700/50 px-2 py-0.5 text-xs font-medium text-red-300">🚫 חסום</span>
+                        : redirected
+                        ? <span className="inline-flex items-center gap-1 rounded-full bg-purple-900/50 border border-purple-700/50 px-2 py-0.5 text-xs font-medium text-purple-300">↪ מנותב</span>
                         : <span className="inline-flex items-center gap-1 rounded-full bg-green-900/30 border border-green-800/40 px-2 py-0.5 text-xs font-medium text-green-400">✅ נכנס</span>
                       }
                     </td>
@@ -220,12 +224,13 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
   )
 }
 
-function Stat({ label, value, color }: { label: string; value: number; color: 'blue' | 'green' | 'yellow' | 'red' }) {
+function Stat({ label, value, color }: { label: string; value: number; color: 'blue' | 'green' | 'yellow' | 'red' | 'purple' }) {
   const cls = {
     blue:   'border-blue-800   bg-blue-950/40   text-blue-400',
     green:  'border-green-800  bg-green-950/40  text-green-400',
     yellow: 'border-yellow-800 bg-yellow-950/40 text-yellow-400',
     red:    'border-red-800    bg-red-950/40    text-red-400',
+    purple: 'border-purple-800 bg-purple-950/40 text-purple-400',
   }[color]
   return (
     <div className={`rounded-xl border p-4 ${cls}`}>
