@@ -50,7 +50,7 @@ export default function ClientDashboard({ token }: { token: string }) {
           <p className="text-sm text-gray-400" dir="ltr">{host}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Segmented value={days} onChange={setDays} options={[[7, '7 ימים'], [30, '30 ימים'], [90, '90 ימים']]} />
+          <Segmented value={days} onChange={setDays} options={[[1, 'היום'], [7, '7 ימים'], [30, '30 ימים'], [90, '90 ימים']]} />
           {updated && <span className="text-xs text-gray-500">עודכן {updated}</span>}
         </div>
       </header>
@@ -64,11 +64,9 @@ export default function ClientDashboard({ token }: { token: string }) {
         <Kpi label="👤 כניסות אנשים" value={fmt(t.humans)} delta={delta(t.humans, data.previous.humans)} />
         <Kpi label="מבקרים ייחודיים" value={fmt(t.uniqueVisitors)} sub={`${t.returningPct}% חוזרים`} />
         <Kpi label="סה״כ כניסות" value={fmt(t.total)} delta={delta(t.total, data.previous.total)} />
-        {t.blocked > 0 && (
-          <Kpi label="🚫 בוטים שנחסמו" value={fmt(t.blocked)}
-            sub={t.bots ? `${Math.round((t.blocked / t.bots) * 100)}% מכלל הבוטים` : undefined}
-            blocked />
-        )}
+        <Kpi label="🚫 בוטים שנחסמו" value={fmt(t.blocked)}
+          sub={t.bots && t.blocked > 0 ? `${Math.round((t.blocked / t.bots) * 100)}% מכלל הבוטים` : 'אין חסימות בתקופה זו'}
+          blocked={t.blocked > 0} />
       </section>
       <p className="-mt-2 text-xs text-gray-500">השינוי באחוזים הוא לעומת {days} הימים שלפני כן.</p>
 

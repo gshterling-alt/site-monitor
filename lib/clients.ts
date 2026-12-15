@@ -273,5 +273,5 @@ export function summarize(client: Client, siteVisits: Visit[], agg: MonthRow[], 
 
 export function parseDays(raw: string | null): number {
   const n = Number(raw)
-  return [7, 30, 90].includes(n) ? n : 30
+  return [1, 7, 30, 90].includes(n) ? n : 30
 }
