@@ -26,7 +26,7 @@ function blockedPage(botName: string): string {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Site Monitor — Access Restricted</title>
+  <title>האתר חסום</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: system-ui, sans-serif; background: #030712; color: #fff; min-height: 100vh; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem; }
@@ -43,8 +43,8 @@ function blockedPage(botName: string): string {
   <div class="card">
     <div class="logo">🔍 Site Monitor</div>
     <div class="icon">⛔</div>
-    <h1>גישה חסומה</h1>
-    <p class="subtitle">מערכת זו מוגנת ואינה זמינה לסוכני AI ומנועי סריקה אוטומטיים.<br />לגישה, אנא השתמש בדפדפן רגיל עם הרשאות מתאימות.</p>
+    <h1>האתר חסום</h1>
+    <p class="subtitle">אתר זה אינו זמין לכלי AI ומנועי סריקה.</p>
     <span class="badge">403 — Access Denied · ${botName}</span>
     <p class="footer">Site Monitor · Content Protection Active</p>
   </div>
