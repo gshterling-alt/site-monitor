@@ -7,13 +7,75 @@ import ClientsPanel from '@/components/ClientsPanel'
 const todayKey = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date())
 
+const COMPANY_COLORS: Record<string, string> = {
+  'OpenAI':             '#10a37f',
+  'ChatGPT':            '#10a37f',
+  'OpenAI SearchBot':   '#10a37f',
+  'Anthropic':          '#c97d2a',
+  'Claude Code':        '#c97d2a',
+  'ClaudeBot':          '#c97d2a',
+  'Google':             '#4285f4',
+  'Google Gemini':      '#4285f4',
+  'Googlebot':          '#34a853',
+  'Perplexity':         '#20b2aa',
+  'Microsoft Copilot':  '#00a4ef',
+  'Bingbot (Microsoft)':'#00a4ef',
+  'MSNBot (Microsoft)': '#00a4ef',
+  'Meta AI':            '#0082fb',
+  'Cohere':             '#39c5c8',
+  'xAI Grok':           '#1da1f2',
+  'ByteDance':          '#fe2c55',
+  'Amazon':             '#ff9900',
+  'You.com':            '#a855f7',
+  'Diffbot':            '#e879f9',
+  'Yandex':             '#ff0000',
+  'Baidu':              '#2932e1',
+  'DuckDuckGo':         '#de5833',
+  'Apple':              '#888888',
+  'Twitter/X':          '#1da1f2',
+  'LinkedIn':           '#0077b5',
+  'IP Detection':       '#8b5cf6',
+}
+
+function botToCompany(botName: string | undefined): string {
+  if (!botName) return 'אחר'
+  const n = botName.toLowerCase()
+  if (/openai|gptbot|chatgpt|oai.search/.test(n)) return 'OpenAI'
+  if (/anthropic|claude/.test(n)) return 'Anthropic'
+  if (/google.gemini|google.extended/.test(n)) return 'Google Gemini'
+  if (/googlebot/.test(n)) return 'Google Search'
+  if (/perplexity/.test(n)) return 'Perplexity'
+  if (/copilot/.test(n)) return 'Microsoft Copilot'
+  if (/bingbot|msnbot/.test(n)) return 'Microsoft Bing'
+  if (/meta|facebook/.test(n)) return 'Meta'
+  if (/cohere/.test(n)) return 'Cohere'
+  if (/xai|grok/.test(n)) return 'xAI Grok'
+  if (/bytedance|bytespider/.test(n)) return 'ByteDance'
+  if (/amazon/.test(n)) return 'Amazon'
+  if (/you\.com/.test(n)) return 'You.com'
+  if (/diffbot/.test(n)) return 'Diffbot'
+  if (/ip\)/.test(n)) return 'IP Detection'
+  if (/yandex/.test(n)) return 'Yandex'
+  if (/baidu/.test(n)) return 'Baidu'
+  if (/duckduck/.test(n)) return 'DuckDuckGo'
+  if (/apple/.test(n)) return 'Apple'
+  return botName
+}
+
+function companyColor(company: string): string {
+  for (const [key, color] of Object.entries(COMPANY_COLORS)) {
+    if (key.toLowerCase() === company.toLowerCase()) return color
+  }
+  return '#6b7280'
+}
+
 export default function Dashboard() {
   const [filterUrl,  setFilterUrl]  = useState('')
   const [apiKey,     setApiKey]     = useState('')
   const [allVisits,  setAllVisits]  = useState<Visit[]>([])
   const [stats,      setStats]      = useState<DayStats | null>(null)
   const [lastUpdate, setLastUpdate] = useState('')
-  const [tab,        setTab]        = useState<'live' | 'setup' | 'clients'>('live')
+  const [tab,        setTab]        = useState<'live' | 'blocked' | 'clients' | 'setup'>('live')
   const [dateFilter, setDateFilter] = useState<string>('')
 
   const fetchData = useCallback(async () => {
@@ -134,12 +196,17 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-800 pb-0">
-        {(['live', 'clients', 'setup'] as const).map(t => (
+        {(['live', 'blocked', 'clients', 'setup'] as const).map(t => (
           <button key={t} onClick={() => setTab(t)}
             className={`px-4 py-2 text-sm rounded-t-lg transition-colors ${
-              tab === t ? 'bg-gray-800 text-white' : 'text-gray-500 hover:text-gray-300'
+              tab === t
+                ? t === 'blocked' ? 'bg-red-950 text-red-300 border-b-2 border-red-500' : 'bg-gray-800 text-white'
+                : 'text-gray-500 hover:text-gray-300'
             }`}>
-            {t === 'live' ? '📡 כניסות חיות' : t === 'clients' ? '👥 לקוחות' : '⚙️ חיבור אתר חדש'}
+            {t === 'live' ? '📡 כניסות חיות'
+              : t === 'blocked' ? `⛔ חסומים (${visits.filter(v => v.path.startsWith('[חסום]')).length})`
+              : t === 'clients' ? '👥 לקוחות'
+              : '⚙️ חיבור אתר חדש'}
           </button>
         ))}
         <div className="flex-1" />
@@ -219,6 +286,110 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
           </table>
         </div>
       )}
+
+      {/* Blocked tab */}
+      {tab === 'blocked' && (() => {
+        const blocked = visits.filter(v => v.path.startsWith('[חסום]') || v.path.startsWith('[מנותב]'))
+
+        const blockedByCompany: Record<string, number> = {}
+        blocked.forEach(v => {
+          const c = botToCompany(v.botName)
+          blockedByCompany[c] = (blockedByCompany[c] ?? 0) + 1
+        })
+        const sortedBlockedCo = Object.entries(blockedByCompany).sort((a, b) => b[1] - a[1])
+        const maxBlocked = sortedBlockedCo[0]?.[1] ?? 1
+
+        const byUA: Record<string, number> = {}
+        blocked.forEach(v => {
+          const ua = v.userAgent ?? ''
+          const label = ua.length > 60 ? ua.slice(0, 60) + '…' : ua
+          byUA[label] = (byUA[label] ?? 0) + 1
+        })
+
+        return (
+          <div className="space-y-4">
+
+            {/* Company breakdown — blocked */}
+            {sortedBlockedCo.length > 0 && (
+              <div className="bg-red-950/20 border border-red-800/40 rounded-xl p-4">
+                <h3 className="text-sm font-medium text-red-300 mb-3">🏢 חסימות לפי חברה ({blocked.length} סה״כ)</h3>
+                <div className="space-y-2">
+                  {sortedBlockedCo.map(([company, count]) => {
+                    const color = companyColor(company)
+                    const pct = Math.round((count / maxBlocked) * 100)
+                    return (
+                      <div key={company} className="flex items-center gap-3 text-xs">
+                        <span className="w-32 shrink-0 text-gray-300 text-right font-medium">{company}</span>
+                        <div className="flex-1 bg-gray-800 rounded-full h-2.5 overflow-hidden">
+                          <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: color }} />
+                        </div>
+                        <span className="w-8 text-right font-mono font-bold" style={{ color }}>{count}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Summary by UA */}
+            {Object.keys(byUA).length > 0 && (
+              <div className="bg-gray-900/60 border border-gray-700/40 rounded-xl p-4">
+                <h3 className="text-sm font-medium text-gray-300 mb-3">סיכום לפי User Agent</h3>
+                <div className="space-y-1">
+                  {Object.entries(byUA).sort((a, b) => b[1] - a[1]).map(([ua, count]) => (
+                    <div key={ua} className="flex items-center justify-between gap-3 text-xs">
+                      <span className="font-mono text-gray-400 truncate" dir="ltr">{ua}</span>
+                      <span className="shrink-0 bg-red-900/60 text-red-300 px-2 py-0.5 rounded-full font-medium">{count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Blocked table */}
+            <div className="bg-gray-900 rounded-xl border border-red-800/30 overflow-hidden">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-gray-400 text-xs border-b border-gray-800">
+                    <th className="text-right px-4 py-2">שעה</th>
+                    <th className="text-right px-4 py-2">אתר</th>
+                    <th className="text-right px-4 py-2">נתיב</th>
+                    <th className="text-right px-4 py-2">חברה</th>
+                    <th className="text-right px-4 py-2">User Agent</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {blocked.length === 0 && (
+                    <tr><td colSpan={5} className="text-center py-10 text-gray-500 text-xs">אין חסימות</td></tr>
+                  )}
+                  {blocked.map((v, i) => {
+                    const isRedirected = v.path.startsWith('[מנותב]')
+                    const company = botToCompany(v.botName)
+                    const color = companyColor(company)
+                    return (
+                      <tr key={v.id ?? i} className={`border-b border-gray-800/40 ${isRedirected ? 'hover:bg-purple-950/10 bg-purple-950/5' : 'hover:bg-red-950/10 bg-red-950/5'}`}>
+                        <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
+                          {new Date(v.timestamp).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem' })}
+                        </td>
+                        <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
+                          {(() => { try { return new URL(v.site).hostname } catch { return v.site } })()}
+                        </td>
+                        <td className="px-4 py-2 font-mono text-xs text-red-300" dir="ltr">
+                          {v.path.replace('[חסום] ', '').replace('[מנותב] ', '')}
+                        </td>
+                        <td className="px-4 py-2 text-xs font-medium" style={{ color }}>{company}</td>
+                        <td className="px-4 py-2 font-mono text-xs text-gray-500 max-w-xs truncate" dir="ltr" title={v.userAgent}>
+                          {v.userAgent ?? '—'}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Clients tab */}
       {tab === 'clients' && <ClientsPanel />}

@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json()
-  const { path, userAgent, site } = body
+  const { path, userAgent, site, visitorIp } = body
   if (!path || !userAgent) {
     return NextResponse.json({ error: 'Missing path or userAgent' }, { status: 400 })
   }
@@ -30,6 +30,6 @@ export async function POST(req: NextRequest) {
     req.headers.get('x-real-ip') ??
     '0.0.0.0'
 
-  const visit = await logVisit({ path, userAgent, ip, site: site ?? '' })
+  const visit = await logVisit({ path, userAgent, ip, site: site ?? '', visitorIp })
   return NextResponse.json({ ok: true, id: visit.id }, { headers: CORS })
 }

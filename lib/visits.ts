@@ -1,6 +1,7 @@
 import { addVisit, getByDate, getRecent, hashIp, dateKey } from './store'
 import { classifyVisit } from './classifier'
 import { recordAggregate } from './aggregates'
+import { checkVisitorIP } from './ip-ranges'
 import type { Visit, DayStats } from './types'
 
 export async function logVisit(params: {
@@ -8,8 +9,19 @@ export async function logVisit(params: {
   userAgent: string
   ip: string
   site: string
+  visitorIp?: string
 }): Promise<Visit> {
-  const { type, botName, botCategory } = classifyVisit(params.userAgent)
+  let { type, botName, botCategory } = classifyVisit(params.userAgent)
+
+  // IP-based fallback: catches AI agents with human-like UA (e.g. Gemini)
+  if (type === 'human' && params.visitorIp) {
+    const ipCompany = await checkVisitorIP(params.visitorIp)
+    if (ipCompany) {
+      type = 'ai_bot'
+      botName = `${ipCompany} (IP)`
+      botCategory = 'ai'
+    }
+  }
   const visitorId = hashIp(params.ip)
   const dk = dateKey()
 
