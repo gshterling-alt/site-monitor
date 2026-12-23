@@ -274,7 +274,7 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
             </thead>
             <tbody>
               {visits.length === 0 && (
-                <tr><td colSpan={6} className="text-center py-10 text-gray-500 text-xs">
+                <tr><td colSpan={5} className="text-center py-10 text-gray-500 text-xs">
                   {filterUrl ? 'אין כניסות לאתר זה' : 'אין כניסות עדיין'}
                 </td></tr>
               )}
@@ -301,7 +301,9 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
                         : <span className="inline-flex items-center gap-1 rounded-full bg-green-900/30 border border-green-800/40 px-2 py-0.5 text-xs font-medium text-green-400">✅ אושר</span>
                       }
                     </td>
-                    <td className="px-4 py-2 text-gray-500 text-xs">{v.botName ?? ''}</td>
+                    <td className="px-4 py-2 text-xs text-gray-500">
+                      {isBlocked ? (v.botName ?? '') : 'אנושי'}
+                    </td>
                   </tr>
                 )
               })}
