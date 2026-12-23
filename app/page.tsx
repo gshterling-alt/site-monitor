@@ -17,6 +17,7 @@ const COMPANY_COLORS: Record<string, string> = {
   'Google':             '#4285f4',
   'Google Gemini':      '#4285f4',
   'Googlebot':          '#34a853',
+  'Google Cloud':       '#fbbc04',
   'Perplexity':         '#20b2aa',
   'Microsoft Copilot':  '#00a4ef',
   'Bingbot (Microsoft)':'#00a4ef',
@@ -43,7 +44,8 @@ function botToCompany(botName: string | undefined): string {
   if (/openai|gptbot|chatgpt|oai.search/.test(n)) return 'OpenAI'
   if (/anthropic|claude/.test(n)) return 'Anthropic'
   if (/google.gemini|google.extended/.test(n)) return 'Google Gemini'
-  if (/googlebot/.test(n)) return 'Google Search'
+  if (/googlebot/.test(n)) return 'Googlebot'
+  if (/google cloud/i.test(n)) return 'Google Cloud'
   if (/perplexity/.test(n)) return 'Perplexity'
   if (/copilot/.test(n)) return 'Microsoft Copilot'
   if (/bingbot|msnbot/.test(n)) return 'Microsoft Bing'

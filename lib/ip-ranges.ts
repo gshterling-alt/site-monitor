@@ -65,14 +65,13 @@ async function fetchGoogleJSON(url: string): Promise<string[]> {
   } catch { return [] }
 }
 
-// googlebot.json = traditional crawlers, cloud.json = Gemini/GCP services
-async function fetchGoogle(): Promise<string[]> {
-  const [bot, cloud] = await Promise.all([
-    fetchGoogleJSON('https://www.gstatic.com/ipranges/googlebot.json'),
-    fetchGoogleJSON('https://www.gstatic.com/ipranges/cloud.json'),
-  ])
-  const merged = Array.from(new Set([...bot, ...cloud]))
-  return merged.length ? merged : GOOGLE_FALLBACK
+async function fetchGooglebot(): Promise<string[]> {
+  const cidrs = await fetchGoogleJSON('https://www.gstatic.com/ipranges/googlebot.json')
+  return cidrs.length ? cidrs : GOOGLE_FALLBACK
+}
+
+async function fetchGoogleCloud(): Promise<string[]> {
+  return fetchGoogleJSON('https://www.gstatic.com/ipranges/cloud.json')
 }
 
 // Published by OpenAI: https://openai.com/gptbot-ranges.txt
@@ -96,20 +95,22 @@ const ANTHROPIC_RANGES = [
 // ── Refresh all sources ───────────────────────────────────────────────────────
 
 export async function refreshIPRanges(): Promise<Record<string, number>> {
-  const [googleCIDRs, openaiCIDRs] = await Promise.all([
-    fetchGoogle(), fetchOpenAI(),
+  const [googlebotCIDRs, cloudCIDRs, openaiCIDRs] = await Promise.all([
+    fetchGooglebot(), fetchGoogleCloud(), fetchOpenAI(),
   ])
 
   const entries: IPRangeEntry[] = []
-  if (googleCIDRs.length) entries.push({ company: 'Google',    cidrs: googleCIDRs })
-  if (openaiCIDRs.length) entries.push({ company: 'OpenAI',    cidrs: openaiCIDRs })
+  if (googlebotCIDRs.length) entries.push({ company: 'Googlebot',    cidrs: googlebotCIDRs })
+  if (cloudCIDRs.length)     entries.push({ company: 'Google Cloud', cidrs: cloudCIDRs })
+  if (openaiCIDRs.length)    entries.push({ company: 'OpenAI',       cidrs: openaiCIDRs })
   entries.push({ company: 'Anthropic', cidrs: ANTHROPIC_RANGES })
 
   await redis.set(REDIS_KEY, entries, { ex: TTL })
 
   return {
-    google:    googleCIDRs.length,
-    openai:    openaiCIDRs.length,
-    anthropic: ANTHROPIC_RANGES.length,
+    googlebot:    googlebotCIDRs.length,
+    googleCloud:  cloudCIDRs.length,
+    openai:       openaiCIDRs.length,
+    anthropic:    ANTHROPIC_RANGES.length,
   }
 }
