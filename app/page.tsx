@@ -195,13 +195,23 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
       </div>
 
       {/* Stats — Detection Pipeline Results */}
-      <div className="grid grid-cols-5 gap-3">
-        <Stat label="✅ אושרו" value={visits.filter(v => resolveAccessResult(v) === 'approved').length} color="green" />
-        <Stat label="🚫 שכבה 1 — Robots" value={visits.filter(v => resolveAccessResult(v) === 'blocked' && resolveLayer(v) === 1).length} color="blue" />
-        <Stat label="🚫 שכבה 2 — UA" value={visits.filter(v => resolveAccessResult(v) === 'blocked' && resolveLayer(v) === 2).length} color="yellow" />
-        <Stat label="🚫 שכבה 3 — IP" value={visits.filter(v => resolveAccessResult(v) === 'blocked' && resolveLayer(v) === 3).length} color="purple" />
-        <Stat label="סה״כ" value={visits.length} color="red" />
-      </div>
+      {(() => {
+        const approved  = visits.filter(v => resolveAccessResult(v) === 'approved').length
+        const blockedL1 = visits.filter(v => resolveAccessResult(v) === 'blocked' && resolveLayer(v) === 1).length
+        const blockedL2 = visits.filter(v => resolveAccessResult(v) === 'blocked' && resolveLayer(v) === 2).length
+        const blockedL3 = visits.filter(v => resolveAccessResult(v) === 'blocked' && resolveLayer(v) === 3).length
+        const totalBlocked = blockedL1 + blockedL2 + blockedL3
+        return (
+          <div className="grid grid-cols-6 gap-3">
+            <Stat label="✅ אושרו"            value={approved}      color="green" />
+            <Stat label="🚫 שכבה 1 — Robots" value={blockedL1}      color="red" />
+            <Stat label="🚫 שכבה 2 — UA"     value={blockedL2}      color="red" />
+            <Stat label="🚫 שכבה 3 — IP"     value={blockedL3}      color="red" />
+            <Stat label="🚫 סה״כ חסומים"     value={totalBlocked}   color="red" />
+            <Stat label="סה״כ כניסות"         value={visits.length}  color="gray" />
+          </div>
+        )
+      })()}
 
       {/* Date filter */}
       <div className="flex items-center gap-3">
@@ -450,13 +460,14 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
   )
 }
 
-function Stat({ label, value, color }: { label: string; value: number; color: 'blue' | 'green' | 'yellow' | 'red' | 'purple' }) {
+function Stat({ label, value, color }: { label: string; value: number; color: 'blue' | 'green' | 'yellow' | 'red' | 'purple' | 'gray' }) {
   const cls = {
     blue:   'border-blue-800   bg-blue-950/40   text-blue-400',
     green:  'border-green-800  bg-green-950/40  text-green-400',
     yellow: 'border-yellow-800 bg-yellow-950/40 text-yellow-400',
     red:    'border-red-800    bg-red-950/40    text-red-400',
     purple: 'border-purple-800 bg-purple-950/40 text-purple-400',
+    gray:   'border-gray-700   bg-gray-800/60   text-gray-300',
   }[color]
   return (
     <div className={`rounded-xl border p-4 ${cls}`}>
