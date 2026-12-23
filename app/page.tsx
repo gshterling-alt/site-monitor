@@ -204,9 +204,9 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
         return (
           <div className="grid grid-cols-6 gap-3">
             <Stat label="✅ אושרו"            value={approved}      color="green" />
-            <Stat label="🚫 שכבה 1 — Robots" value={blockedL1}      color="red" />
-            <Stat label="🚫 שכבה 2 — UA"     value={blockedL2}      color="red" />
-            <Stat label="🚫 שכבה 3 — IP"     value={blockedL3}      color="red" />
+            <Stat label="🚫 שכבה 1 — Robots" value={blockedL1}      color="blue" />
+            <Stat label="🚫 שכבה 2 — UA"     value={blockedL2}      color="yellow" />
+            <Stat label="🚫 שכבה 3 — IP"     value={blockedL3}      color="purple" />
             <Stat label="🚫 סה״כ חסומים"     value={totalBlocked}   color="red" />
             <Stat label="סה״כ כניסות"         value={visits.length}  color="gray" />
           </div>
