@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import type { Visit, DayStats } from '@/lib/types'
+import type { Visit, DayStats, DevRequest, RequestStatus } from '@/lib/types'
 import ClientsPanel from '@/components/ClientsPanel'
 
 const todayKey = () =>
@@ -91,13 +91,17 @@ function layerLabel(layer: number | undefined): string {
 }
 
 export default function Dashboard() {
-  const [filterUrl,  setFilterUrl]  = useState('')
-  const [apiKey,     setApiKey]     = useState('')
-  const [allVisits,  setAllVisits]  = useState<Visit[]>([])
-  const [stats,      setStats]      = useState<DayStats | null>(null)
-  const [lastUpdate, setLastUpdate] = useState('')
-  const [tab,        setTab]        = useState<'live' | 'blocked' | 'clients' | 'setup'>('live')
-  const [dateFilter, setDateFilter] = useState<string>('')
+  const [filterUrl,   setFilterUrl]   = useState('')
+  const [apiKey,      setApiKey]      = useState('')
+  const [allVisits,   setAllVisits]   = useState<Visit[]>([])
+  const [stats,       setStats]       = useState<DayStats | null>(null)
+  const [lastUpdate,  setLastUpdate]  = useState('')
+  const [tab,         setTab]         = useState<'live' | 'blocked' | 'clients' | 'requests' | 'setup'>('live')
+  const [dateFilter,  setDateFilter]  = useState<string>('')
+  const [requests,    setRequests]    = useState<DevRequest[]>([])
+  const [expandedReq, setExpandedReq] = useState<string | null>(null)
+  const [replyText,   setReplyText]   = useState<Record<string, string>>({})
+  const [sendingReply, setSendingReply] = useState<string | null>(null)
 
   const fetchData = useCallback(async () => {
     const visitsUrl = dateFilter
@@ -113,6 +117,15 @@ export default function Dashboard() {
     if (keyr.ok) setApiKey((await keyr.json()).apiKey ?? '')
     setLastUpdate(new Date().toLocaleTimeString('he-IL'))
   }, [dateFilter])
+
+  const fetchRequests = useCallback(async () => {
+    const r = await fetch('/api/admin/requests')
+    if (r.ok) setRequests((await r.json()).requests)
+  }, [])
+
+  useEffect(() => {
+    if (tab === 'requests') fetchRequests()
+  }, [tab, fetchRequests])
 
   useEffect(() => {
     fetchData()
@@ -239,16 +252,19 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-800 pb-0">
-        {(['live', 'blocked', 'clients', 'setup'] as const).map(t => (
+        {(['live', 'blocked', 'clients', 'requests', 'setup'] as const).map(t => (
           <button key={t} onClick={() => setTab(t)}
             className={`px-4 py-2 text-sm rounded-t-lg transition-colors ${
               tab === t
-                ? t === 'blocked' ? 'bg-red-950 text-red-300 border-b-2 border-red-500' : 'bg-gray-800 text-white'
+                ? t === 'blocked' ? 'bg-red-950 text-red-300 border-b-2 border-red-500'
+                  : t === 'requests' ? 'bg-orange-950 text-orange-300 border-b-2 border-orange-500'
+                  : 'bg-gray-800 text-white'
                 : 'text-gray-500 hover:text-gray-300'
             }`}>
-            {t === 'live' ? '📡 כניסות חיות'
-              : t === 'blocked' ? `⛔ חסומים (${visits.filter(v => resolveAccessResult(v) === 'blocked').length})`
-              : t === 'clients' ? '👥 לקוחות'
+            {t === 'live'     ? '📡 כניסות חיות'
+              : t === 'blocked'  ? `⛔ חסומים (${visits.filter(v => resolveAccessResult(v) === 'blocked').length})`
+              : t === 'clients'  ? '👥 לקוחות'
+              : t === 'requests' ? `📋 קריאות${requests.filter(r => r.status === 'new').length > 0 ? ` (${requests.filter(r => r.status === 'new').length})` : ''}`
               : '⚙️ חיבור אתר חדש'}
           </button>
         ))}
@@ -434,6 +450,168 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
 
       {/* Clients tab */}
       {tab === 'clients' && <ClientsPanel />}
+
+      {/* Requests tab */}
+      {tab === 'requests' && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-gray-400">{requests.length} קריאות סה״כ</p>
+            <button onClick={fetchRequests} className="text-xs bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg">↻ רענן</button>
+          </div>
+
+          {requests.length === 0 && (
+            <div className="bg-gray-900 rounded-xl border border-gray-800 p-10 text-center text-gray-500 text-sm">אין קריאות עדיין</div>
+          )}
+
+          {requests.map(req => {
+            const isOpen = expandedReq === req.id
+            const typeInfo = {
+              bug:     { label: 'באג',    icon: '🐛', cls: 'bg-red-900/40 border-red-700/50 text-red-300' },
+              feature: { label: 'פיצ׳ר',  icon: '✨', cls: 'bg-blue-900/40 border-blue-700/50 text-blue-300' },
+              content: { label: 'תוכן',   icon: '📝', cls: 'bg-green-900/40 border-green-700/50 text-green-300' },
+              other:   { label: 'כללי',   icon: '💬', cls: 'bg-gray-800/60 border-gray-600/50 text-gray-300' },
+            }[req.type] ?? { label: req.type, icon: '❓', cls: 'bg-gray-800 border-gray-600 text-gray-300' }
+
+            const statusInfo = {
+              new:         { label: 'חדש',      cls: 'bg-blue-900/50 text-blue-300' },
+              in_progress: { label: 'בטיפול',   cls: 'bg-yellow-900/50 text-yellow-300' },
+              waiting:     { label: 'ממתין',    cls: 'bg-orange-900/50 text-orange-300' },
+              done:        { label: 'הושלם',    cls: 'bg-green-900/50 text-green-300' },
+              rejected:    { label: 'נדחה',     cls: 'bg-gray-800 text-gray-400' },
+            }[req.status] ?? { label: req.status, cls: 'bg-gray-800 text-gray-400' }
+
+            const priorityInfo = {
+              low:    { label: 'נמוך',  cls: 'text-gray-500' },
+              normal: { label: 'רגיל',  cls: 'text-blue-400' },
+              urgent: { label: 'דחוף',  cls: 'text-red-400 font-bold' },
+            }[req.priority] ?? { label: req.priority, cls: 'text-gray-400' }
+
+            return (
+              <div key={req.id} className={`bg-gray-900 rounded-xl border transition-colors ${isOpen ? 'border-orange-800/60' : 'border-gray-800 hover:border-gray-700'}`}>
+                {/* Row header — always visible */}
+                <button
+                  onClick={() => setExpandedReq(isOpen ? null : req.id)}
+                  className="w-full text-right px-4 py-3 flex items-center gap-3"
+                >
+                  <span className={`shrink-0 inline-flex items-center gap-1 border rounded-full px-2 py-0.5 text-xs font-medium ${typeInfo.cls}`}>
+                    {typeInfo.icon} {typeInfo.label}
+                  </span>
+                  <span className="flex-1 text-sm font-medium text-white truncate">{req.title}</span>
+                  <span className="text-xs text-gray-500 shrink-0" dir="ltr">{req.host}</span>
+                  <span className={`shrink-0 text-xs px-2 py-0.5 rounded-full ${statusInfo.cls}`}>{statusInfo.label}</span>
+                  <span className={`shrink-0 text-xs ${priorityInfo.cls}`}>{priorityInfo.label}</span>
+                  <span className="shrink-0 text-gray-500 text-xs" dir="ltr">{new Date(req.createdAt).toLocaleDateString('he-IL')}</span>
+                  <span className={`shrink-0 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}>▾</span>
+                </button>
+
+                {/* Expanded content */}
+                {isOpen && (
+                  <div className="border-t border-gray-800 px-4 py-4 space-y-4">
+                    {/* Description */}
+                    <div>
+                      <p className="text-xs text-gray-500 mb-1">תיאור</p>
+                      <p className="text-sm text-gray-200 whitespace-pre-wrap leading-relaxed">{req.description}</p>
+                    </div>
+
+                    {/* Page URL if present */}
+                    {req.pageUrl && (
+                      <div>
+                        <p className="text-xs text-gray-500 mb-1">עמוד קשור</p>
+                        <a href={req.pageUrl} target="_blank" rel="noopener noreferrer"
+                          className="text-xs text-blue-400 hover:underline font-mono" dir="ltr">{req.pageUrl}</a>
+                      </div>
+                    )}
+
+                    {/* Admin estimate */}
+                    <div className="flex items-center gap-3">
+                      <label className="text-xs text-gray-500 shrink-0">הערכת זמן:</label>
+                      <input
+                        defaultValue={req.adminEstimate ?? ''}
+                        onBlur={async e => {
+                          const val = e.target.value.trim()
+                          if (val === (req.adminEstimate ?? '')) return
+                          await fetch('/api/admin/requests', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ host: req.host, id: req.id, adminEstimate: val }),
+                          })
+                          fetchRequests()
+                        }}
+                        placeholder="לדוגמה: 2 ימים"
+                        className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+                      />
+
+                      {/* Status change */}
+                      <select
+                        value={req.status}
+                        onChange={async e => {
+                          await fetch('/api/admin/requests', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ host: req.host, id: req.id, status: e.target.value }),
+                          })
+                          fetchRequests()
+                        }}
+                        className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-orange-500"
+                      >
+                        <option value="new">חדש</option>
+                        <option value="in_progress">בטיפול</option>
+                        <option value="waiting">ממתין</option>
+                        <option value="done">הושלם</option>
+                        <option value="rejected">נדחה</option>
+                      </select>
+                    </div>
+
+                    {/* Comments */}
+                    {req.comments && req.comments.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs text-gray-500">תגובות ({req.comments.length})</p>
+                        {req.comments.map(c => (
+                          <div key={c.id} className={`rounded-lg px-3 py-2 text-xs ${c.author === 'admin' ? 'bg-orange-950/40 border border-orange-800/30 text-orange-200' : 'bg-gray-800 text-gray-300'}`}>
+                            <span className="font-medium">{c.author === 'admin' ? '👤 מנהל' : '🧑 לקוח'}</span>
+                            <span className="text-gray-500 mr-2" dir="ltr">{new Date(c.createdAt).toLocaleString('he-IL')}</span>
+                            <p className="mt-1 whitespace-pre-wrap">{c.text}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Reply box */}
+                    <div className="flex gap-2">
+                      <textarea
+                        value={replyText[req.id] ?? ''}
+                        onChange={e => setReplyText(prev => ({ ...prev, [req.id]: e.target.value }))}
+                        placeholder="כתוב תגובה ללקוח..."
+                        rows={2}
+                        className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 resize-none"
+                      />
+                      <button
+                        disabled={!replyText[req.id]?.trim() || sendingReply === req.id}
+                        onClick={async () => {
+                          const text = replyText[req.id]?.trim()
+                          if (!text) return
+                          setSendingReply(req.id)
+                          await fetch(`/api/admin/requests/${req.id}/comments`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ host: req.host, text }),
+                          })
+                          setReplyText(prev => ({ ...prev, [req.id]: '' }))
+                          setSendingReply(null)
+                          fetchRequests()
+                        }}
+                        className="shrink-0 bg-orange-700 hover:bg-orange-600 disabled:opacity-40 text-white px-4 py-2 rounded-lg text-xs font-medium"
+                      >
+                        {sendingReply === req.id ? '...' : 'שלח'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
 
       {/* Setup tab */}
       {tab === 'setup' && (
