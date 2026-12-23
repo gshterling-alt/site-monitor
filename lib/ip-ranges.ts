@@ -52,21 +52,27 @@ const GOOGLE_FALLBACK = [
   '66.249.92.0/22',
 ]
 
-// Published by Google: https://www.gstatic.com/ipranges/googlebot.json
-async function fetchGoogle(): Promise<string[]> {
+async function fetchGoogleJSON(url: string): Promise<string[]> {
   try {
-    const r = await fetch('https://www.gstatic.com/ipranges/googlebot.json', {
+    const r = await fetch(url, {
       headers: { 'User-Agent': 'site-monitor/1.0 (ip-range-fetcher)' },
       signal: AbortSignal.timeout(10_000),
       next: { revalidate: 0 },
     })
-    if (!r.ok) return GOOGLE_FALLBACK
+    if (!r.ok) return []
     const json = await r.json() as { prefixes: { ipv4Prefix?: string }[] }
-    const cidrs = json.prefixes.flatMap(p => p.ipv4Prefix ? [p.ipv4Prefix] : [])
-    return cidrs.length ? cidrs : GOOGLE_FALLBACK
-  } catch {
-    return GOOGLE_FALLBACK
-  }
+    return json.prefixes.flatMap(p => p.ipv4Prefix ? [p.ipv4Prefix] : [])
+  } catch { return [] }
+}
+
+// googlebot.json = traditional crawlers, cloud.json = Gemini/GCP services
+async function fetchGoogle(): Promise<string[]> {
+  const [bot, cloud] = await Promise.all([
+    fetchGoogleJSON('https://www.gstatic.com/ipranges/googlebot.json'),
+    fetchGoogleJSON('https://www.gstatic.com/ipranges/cloud.json'),
+  ])
+  const merged = Array.from(new Set([...bot, ...cloud]))
+  return merged.length ? merged : GOOGLE_FALLBACK
 }
 
 // Published by OpenAI: https://openai.com/gptbot-ranges.txt
