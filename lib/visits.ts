@@ -16,7 +16,7 @@ export async function logVisit(params: {
 
   // Layer 3: IP-based fallback — catches AI agents with human-like UA (e.g. Gemini headless Chrome)
   if (type === 'human') {
-    const checkIp = params.visitorIp ?? params.ip
+    const checkIp = params.visitorIp || params.ip
     if (checkIp && checkIp !== '0.0.0.0' && !checkIp.includes(':')) {
       const ipCompany = await checkVisitorIP(checkIp)
       if (ipCompany) {
