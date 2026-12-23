@@ -31,5 +31,11 @@ export async function POST(req: NextRequest) {
     '0.0.0.0'
 
   const visit = await logVisit({ path, userAgent, ip, site: site ?? '', visitorIp })
-  return NextResponse.json({ ok: true, id: visit.id }, { headers: CORS })
+  return NextResponse.json({
+    ok: true,
+    id: visit.id,
+    blocked: visit.accessResult === 'blocked',
+    layer: visit.detectionLayer ?? null,
+    botName: visit.botName ?? null,
+  }, { headers: CORS })
 }

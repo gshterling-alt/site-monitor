@@ -69,6 +69,25 @@ function companyColor(company: string): string {
   return '#6b7280'
 }
 
+function resolveAccessResult(v: Visit): 'approved' | 'blocked' {
+  if (v.accessResult) return v.accessResult
+  return v.visitType === 'ai_bot' ? 'blocked' : 'approved'
+}
+
+function resolveLayer(v: Visit): 1 | 2 | 3 | undefined {
+  if (v.detectionLayer) return v.detectionLayer
+  if (v.visitType !== 'ai_bot') return undefined
+  if (v.botCategory === 'search') return 1
+  if (v.botName?.includes('(IP)')) return 3
+  return 2
+}
+
+function layerLabel(layer: number | undefined): string {
+  if (layer === 1) return 'L1 · Robots.txt'
+  if (layer === 3) return 'L3 · IP Range'
+  return 'L2 · UA Pattern'
+}
+
 export default function Dashboard() {
   const [filterUrl,  setFilterUrl]  = useState('')
   const [apiKey,     setApiKey]     = useState('')
@@ -109,12 +128,24 @@ export default function Dashboard() {
 import { NextRequest, NextResponse } from 'next/server'
 const MONITOR = '${monitorUrl}'
 const API_KEY = '${apiKey}'
-export function middleware(req: NextRequest) {
-  fetch(\`\${MONITOR}/api/log-visit\`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-api-key': API_KEY },
-    body: JSON.stringify({ path: req.nextUrl.pathname, userAgent: req.headers.get('user-agent') ?? '', site: req.nextUrl.origin }),
-  }).catch(() => {})
+export async function middleware(req: NextRequest) {
+  try {
+    const res = await fetch(\`\${MONITOR}/api/log-visit\`, {
+      method: 'POST', keepalive: true,
+      signal: AbortSignal.timeout(3000),
+      headers: { 'Content-Type': 'application/json', 'x-api-key': API_KEY },
+      body: JSON.stringify({
+        path: req.nextUrl.pathname,
+        userAgent: req.headers.get('user-agent') ?? '',
+        site: req.nextUrl.origin,
+        visitorIp: req.headers.get('x-forwarded-for')?.split(',')[0] ?? '',
+      }),
+    })
+    if (res.ok) {
+      const { blocked } = await res.json()
+      if (blocked) return new NextResponse('Access Denied', { status: 403 })
+    }
+  } catch {}
   return NextResponse.next()
 }
 export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
@@ -163,13 +194,13 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
         )}
       </div>
 
-      {/* Stats */}
+      {/* Stats — Detection Pipeline Results */}
       <div className="grid grid-cols-5 gap-3">
-        <Stat label="סה״כ" value={visits.length} color="blue" />
-        <Stat label="👤 אנשים" value={visits.filter(v => v.visitType === 'human').length} color="green" />
-        <Stat label="🤖 בוטים" value={visits.filter(v => v.visitType === 'ai_bot').length} color="yellow" />
-        <Stat label="⛔ חסומים" value={visits.filter(v => v.path.startsWith('[חסום]')).length} color="red" />
-        <Stat label="↪ מנותבים" value={visits.filter(v => v.path.startsWith('[מנותב]')).length} color="purple" />
+        <Stat label="✅ אושרו" value={visits.filter(v => resolveAccessResult(v) === 'approved').length} color="green" />
+        <Stat label="🚫 שכבה 1 — Robots" value={visits.filter(v => resolveAccessResult(v) === 'blocked' && resolveLayer(v) === 1).length} color="blue" />
+        <Stat label="🚫 שכבה 2 — UA" value={visits.filter(v => resolveAccessResult(v) === 'blocked' && resolveLayer(v) === 2).length} color="yellow" />
+        <Stat label="🚫 שכבה 3 — IP" value={visits.filter(v => resolveAccessResult(v) === 'blocked' && resolveLayer(v) === 3).length} color="purple" />
+        <Stat label="סה״כ" value={visits.length} color="red" />
       </div>
 
       {/* Date filter */}
@@ -204,7 +235,7 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
                 : 'text-gray-500 hover:text-gray-300'
             }`}>
             {t === 'live' ? '📡 כניסות חיות'
-              : t === 'blocked' ? `⛔ חסומים (${visits.filter(v => v.path.startsWith('[חסום]')).length})`
+              : t === 'blocked' ? `⛔ חסומים (${visits.filter(v => resolveAccessResult(v) === 'blocked').length})`
               : t === 'clients' ? '👥 לקוחות'
               : '⚙️ חיבור אתר חדש'}
           </button>
@@ -237,8 +268,7 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
                 <th className="text-right px-4 py-2">שעה</th>
                 <th className="text-right px-4 py-2">אתר</th>
                 <th className="text-right px-4 py-2">נתיב</th>
-                <th className="text-right px-4 py-2">סוג</th>
-                <th className="text-right px-4 py-2">סטטוס</th>
+                <th className="text-right px-4 py-2">תוצאה</th>
                 <th className="text-right px-4 py-2">פרטים</th>
               </tr>
             </thead>
@@ -249,33 +279,26 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
                 </td></tr>
               )}
               {visits.map((v, i) => {
-                const blocked = v.path.startsWith('[חסום]')
-                const redirected = v.path.startsWith('[מנותב]')
-                const displayPath = blocked ? v.path.replace('[חסום] ', '') : redirected ? v.path.replace('[מנותב] ', '') : v.path
+                const result = resolveAccessResult(v)
+                const layer  = resolveLayer(v)
+                const isBlocked = result === 'blocked'
                 return (
-                  <tr key={v.id ?? i} className={`border-b border-gray-800/40 hover:bg-gray-800/30 ${blocked ? 'bg-red-950/20' : redirected ? 'bg-purple-950/20' : ''}`}>
+                  <tr key={v.id ?? i} className={`border-b border-gray-800/40 hover:bg-gray-800/30 ${isBlocked ? 'bg-red-950/20' : ''}`}>
                     <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
                       {new Date(v.timestamp).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem' })}
                     </td>
                     <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
                       {(() => { try { return new URL(v.site).hostname } catch { return v.site } })()}
                     </td>
-                    <td className="px-4 py-2 font-mono text-xs text-blue-300" dir="ltr">{displayPath}</td>
+                    <td className="px-4 py-2 font-mono text-xs text-blue-300" dir="ltr">{v.path}</td>
                     <td className="px-4 py-2">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                        v.visitType === 'ai_bot'
-                          ? 'bg-yellow-900/60 text-yellow-300'
-                          : 'bg-green-900/60 text-green-300'
-                      }`}>
-                        {v.visitType === 'ai_bot' ? '🤖 בוט' : '👤 אדם'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2">
-                      {blocked
-                        ? <span className="inline-flex items-center gap-1 rounded-full bg-red-900/50 border border-red-700/50 px-2 py-0.5 text-xs font-medium text-red-300">🚫 חסום</span>
-                        : redirected
-                        ? <span className="inline-flex items-center gap-1 rounded-full bg-purple-900/50 border border-purple-700/50 px-2 py-0.5 text-xs font-medium text-purple-300">↪ מנותב</span>
-                        : <span className="inline-flex items-center gap-1 rounded-full bg-green-900/30 border border-green-800/40 px-2 py-0.5 text-xs font-medium text-green-400">✅ נכנס</span>
+                      {isBlocked
+                        ? <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                            layer === 1 ? 'bg-blue-900/50 border border-blue-700/50 text-blue-300'
+                            : layer === 3 ? 'bg-purple-900/50 border border-purple-700/50 text-purple-300'
+                            : 'bg-red-900/50 border border-red-700/50 text-red-300'
+                          }`}>🚫 {layerLabel(layer)}</span>
+                        : <span className="inline-flex items-center gap-1 rounded-full bg-green-900/30 border border-green-800/40 px-2 py-0.5 text-xs font-medium text-green-400">✅ אושר</span>
                       }
                     </td>
                     <td className="px-4 py-2 text-gray-500 text-xs">{v.botName ?? ''}</td>
@@ -289,7 +312,7 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
 
       {/* Blocked tab */}
       {tab === 'blocked' && (() => {
-        const blocked = visits.filter(v => v.path.startsWith('[חסום]') || v.path.startsWith('[מנותב]'))
+        const blocked = visits.filter(v => resolveAccessResult(v) === 'blocked')
 
         const blockedByCompany: Record<string, number> = {}
         blocked.forEach(v => {
@@ -354,28 +377,32 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
                     <th className="text-right px-4 py-2">שעה</th>
                     <th className="text-right px-4 py-2">אתר</th>
                     <th className="text-right px-4 py-2">נתיב</th>
+                    <th className="text-right px-4 py-2">שכבה</th>
                     <th className="text-right px-4 py-2">חברה</th>
                     <th className="text-right px-4 py-2">User Agent</th>
                   </tr>
                 </thead>
                 <tbody>
                   {blocked.length === 0 && (
-                    <tr><td colSpan={5} className="text-center py-10 text-gray-500 text-xs">אין חסימות</td></tr>
+                    <tr><td colSpan={6} className="text-center py-10 text-gray-500 text-xs">אין חסימות</td></tr>
                   )}
                   {blocked.map((v, i) => {
-                    const isRedirected = v.path.startsWith('[מנותב]')
+                    const layer   = resolveLayer(v)
                     const company = botToCompany(v.botName)
-                    const color = companyColor(company)
+                    const color   = companyColor(company)
+                    const layerColor =
+                      layer === 1 ? '#60a5fa' : layer === 3 ? '#c084fc' : '#f87171'
                     return (
-                      <tr key={v.id ?? i} className={`border-b border-gray-800/40 ${isRedirected ? 'hover:bg-purple-950/10 bg-purple-950/5' : 'hover:bg-red-950/10 bg-red-950/5'}`}>
+                      <tr key={v.id ?? i} className="border-b border-gray-800/40 hover:bg-red-950/10 bg-red-950/5">
                         <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
                           {new Date(v.timestamp).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem' })}
                         </td>
                         <td className="px-4 py-2 text-gray-400 text-xs" dir="ltr">
                           {(() => { try { return new URL(v.site).hostname } catch { return v.site } })()}
                         </td>
-                        <td className="px-4 py-2 font-mono text-xs text-red-300" dir="ltr">
-                          {v.path.replace('[חסום] ', '').replace('[מנותב] ', '')}
+                        <td className="px-4 py-2 font-mono text-xs text-red-300" dir="ltr">{v.path}</td>
+                        <td className="px-4 py-2 text-xs font-mono font-bold" style={{ color: layerColor }}>
+                          L{layer ?? 2}
                         </td>
                         <td className="px-4 py-2 text-xs font-medium" style={{ color }}>{company}</td>
                         <td className="px-4 py-2 font-mono text-xs text-gray-500 max-w-xs truncate" dir="ltr" title={v.userAgent}>

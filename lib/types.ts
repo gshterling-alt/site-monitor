@@ -1,5 +1,8 @@
 export type VisitType = 'human' | 'ai_bot'
 export type BotCategory = 'ai' | 'search' | 'social' | 'seo' | 'other'
+export type DetectionLayer = 1 | 2 | 3
+export type DetectionMethod = 'robots_txt' | 'ua_pattern' | 'ip_range'
+export type AccessResult = 'approved' | 'blocked'
 
 export interface Visit {
   id?: string
@@ -13,6 +16,10 @@ export interface Visit {
   visitorId: string        // hashed IP
   isReturning: boolean
   site: string             // monitored site URL
+  // Detection pipeline result (new records only — optional for backward compat)
+  accessResult?: AccessResult
+  detectionLayer?: DetectionLayer
+  detectionMethod?: DetectionMethod
 }
 
 export interface DayStats {
@@ -74,7 +81,7 @@ export interface ClientSummary {
   topPaths: { path: string; count: number }[]
   topBotPaths: { path: string; count: number }[]
   monthly: MonthRow[]
-  recent: { timestamp: string; path: string; visitType: VisitType; botName?: string; botCategory?: BotCategory; isReturning: boolean }[]
+  recent: { timestamp: string; path: string; visitType: VisitType; botName?: string; botCategory?: BotCategory; isReturning: boolean; accessResult?: AccessResult; detectionLayer?: DetectionLayer }[]
   categoryTotals?: Record<BotCategory, number>
   hourly?: { hour: number; humans: number; bots: number }[]
   heatmap?: { weekday: number; hour: number; humans: number; bots: number }[]

@@ -2,7 +2,7 @@ import { addVisit, getByDate, getRecent, hashIp, dateKey } from './store'
 import { classifyVisit } from './classifier'
 import { recordAggregate } from './aggregates'
 import { checkVisitorIP } from './ip-ranges'
-import type { Visit, DayStats } from './types'
+import type { Visit, DayStats, AccessResult } from './types'
 
 export async function logVisit(params: {
   path: string
@@ -11,17 +11,26 @@ export async function logVisit(params: {
   site: string
   visitorIp?: string
 }): Promise<Visit> {
-  let { type, botName, botCategory } = classifyVisit(params.userAgent)
+  // Layer 1 (robots.txt) + Layer 2 (UA pattern) — synchronous, no I/O
+  let { type, botName, botCategory, detectionLayer, detectionMethod } = classifyVisit(params.userAgent)
 
-  // IP-based fallback: catches AI agents with human-like UA (e.g. Gemini)
-  if (type === 'human' && params.visitorIp) {
-    const ipCompany = await checkVisitorIP(params.visitorIp)
-    if (ipCompany) {
-      type = 'ai_bot'
-      botName = `${ipCompany} (IP)`
-      botCategory = 'ai'
+  // Layer 3: IP-based fallback — catches AI agents with human-like UA (e.g. Gemini headless Chrome)
+  if (type === 'human') {
+    const checkIp = params.visitorIp ?? params.ip
+    if (checkIp && checkIp !== '0.0.0.0' && !checkIp.includes(':')) {
+      const ipCompany = await checkVisitorIP(checkIp)
+      if (ipCompany) {
+        type = 'ai_bot'
+        botName = `${ipCompany} (IP)`
+        botCategory = 'ai'
+        detectionLayer = 3
+        detectionMethod = 'ip_range'
+      }
     }
   }
+
+  const accessResult: AccessResult = type === 'ai_bot' ? 'blocked' : 'approved'
+
   const visitorId = hashIp(params.ip)
   const dk = dateKey()
 
@@ -39,6 +48,9 @@ export async function logVisit(params: {
     visitorId,
     isReturning,
     site: params.site,
+    accessResult,
+    detectionLayer,
+    detectionMethod,
   })
   try { await recordAggregate(visit) } catch (e) { console.error('[aggregate]', e) }
   return visit
