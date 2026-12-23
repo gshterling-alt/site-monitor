@@ -306,7 +306,7 @@ export const config = { matcher: ['/((?!_next|favicon.ico|api).*)'] }`
                         ? <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
                             layer === 1 ? 'bg-blue-900/50 border border-blue-700/50 text-blue-300'
                             : layer === 3 ? 'bg-purple-900/50 border border-purple-700/50 text-purple-300'
-                            : 'bg-red-900/50 border border-red-700/50 text-red-300'
+                            : 'bg-yellow-900/50 border border-yellow-700/50 text-yellow-300'
                           }`}>🚫 {layerLabel(layer)}</span>
                         : <span className="inline-flex items-center gap-1 rounded-full bg-green-900/30 border border-green-800/40 px-2 py-0.5 text-xs font-medium text-green-400">✅ אושר</span>
                       }
