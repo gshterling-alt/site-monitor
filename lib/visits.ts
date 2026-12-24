@@ -31,7 +31,9 @@ export async function logVisit(params: {
 
   const accessResult: AccessResult = type === 'ai_bot' ? 'blocked' : 'approved'
 
-  const visitorId = hashIp(params.ip)
+  // Server-side middlewares report on the visitor's behalf, so params.ip is their
+  // server; visitorIp is the real visitor. The browser tracker sends only params.ip.
+  const visitorId = hashIp(params.visitorIp || params.ip)
   const dk = dateKey()
 
   const existing = await getByDate(dk)

@@ -52,7 +52,9 @@ async function verifyCookie(value: string, role: 'client' | 'admin'): Promise<st
   const payload64 = value.slice(0, dot)
   const sig64 = value.slice(dot + 1)
 
-  const secret = process.env.SESSION_SECRET ?? 'dev-secret-not-for-production'
+  const secret = process.env.SESSION_SECRET
+    || (process.env.NODE_ENV === 'production' ? '' : 'dev-secret-not-for-production')
+  if (!secret) return null
   const enc = new TextEncoder()
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
 
@@ -95,6 +97,7 @@ export async function proxy(req: NextRequest) {
     pathname.startsWith('/api/auth/') ||
     pathname.startsWith('/api/admin/login') ||
     pathname.startsWith('/api/admin/logout') ||
+    pathname === '/api/cron' ||       // checks CRON_SECRET / admin session itself
     pathname.startsWith('/api/auth/') ||
     pathname === '/login' ||
     pathname === '/admin/login' ||
@@ -126,8 +129,7 @@ export async function proxy(req: NextRequest) {
     pathname.startsWith('/api/stats') ||
     pathname.startsWith('/api/report') ||
     pathname.startsWith('/api/clear') ||
-    pathname.startsWith('/api/set-site') ||
-    pathname.startsWith('/api/cron')
+    pathname.startsWith('/api/set-site')
 
   if (isAdminRoute) {
     const ok = await verifyCookie(req.cookies.get('sm_admin')?.value ?? '', 'admin')

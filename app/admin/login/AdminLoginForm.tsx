@@ -21,7 +21,7 @@ export default function AdminLoginForm() {
       body: JSON.stringify({ username, password }),
     })
     if (r.ok) router.push('/')
-    else setError('שם משתמש או סיסמה שגויים')
+    else setError((await r.json().catch(() => null))?.error ?? 'שם משתמש או סיסמה שגויים')
     setBusy(false)
   }
 

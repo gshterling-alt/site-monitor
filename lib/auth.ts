@@ -20,8 +20,15 @@ function getSecret(): string {
   return s
 }
 
-export function defaultPassword(): string {
-  return process.env.CLIENT_DEFAULT_PASSWORD ?? '123456'
+/** Initial client password, or null when not configured (then default logins are refused). */
+export function defaultPassword(): string | null {
+  return process.env.CLIENT_DEFAULT_PASSWORD || null
+}
+
+/** Constant-time string comparison. */
+export function safeEqual(a: string, b: string): boolean {
+  const digest = (s: string) => createHash('sha256').update(s).digest()
+  return timingSafeEqual(digest(a), digest(b))
 }
 
 // ── Password hashing ──────────────────────────────────────────────────────────

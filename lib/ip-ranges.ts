@@ -2,7 +2,7 @@ import { Redis } from '@upstash/redis'
 
 const redis = Redis.fromEnv()
 const REDIS_KEY = 'sm:ip_ranges'
-const TTL = 90_000 // 25 hours in seconds
+const TTL = 7 * 24 * 60 * 60 // 7 days in seconds — refreshed daily, survives a few missed runs
 
 // ── CIDR matching (IPv4 only) ─────────────────────────────────────────────────
 

@@ -55,7 +55,7 @@ export default function EntryGate() {
       body: JSON.stringify({ username: adminUser, password: adminPass }),
     })
     if (r.ok) router.push('/')
-    else setAdminError('שם משתמש או סיסמה שגויים')
+    else setAdminError((await r.json().catch(() => null))?.error ?? 'שם משתמש או סיסמה שגויים')
     setAdminBusy(false)
   }
 
